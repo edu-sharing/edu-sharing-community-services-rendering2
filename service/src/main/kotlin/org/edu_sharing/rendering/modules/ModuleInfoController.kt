@@ -23,7 +23,7 @@ class ModuleInfoController(
         log.debug("getModulesInfo requested for repoId='{}'", repoId)
         val repoConfig = repositoryRegistrationStorageService.getRegistrationByRepoId(repoId)
             .orElseThrow {IllegalArgumentException("Unknown repository identifier $repoId provided") }
-        val result = moduleRegistry.getModuleTypeMapperList()
+        val staticModules = moduleRegistry.getModuleTypeMapperList()
             .flatMap { it.moduleTypeAssociations() }
             .filter {
                 !(it.first.isAllNulls()) && (! it.second.isOptionalModule() || repoConfig.optionalModules.contains(it.second.module()))
@@ -34,6 +34,13 @@ class ModuleInfoController(
                     typeMapping = it.first
                 )
             }
+        // Per-repository entries of modules that claim nodes by a ccm:wwwurl needle (never exposes credentials besides it)
+        val wwwUrlModules = moduleRegistry.getWwwUrlMatchingModules().mapNotNull { module ->
+            module.wwwUrlNeedle(repoId)?.let {
+                RenderModuleInfo(name = module.module(), typeMapping = ModuleTypeDefinition(wwwUrlContains = it))
+            }
+        }
+        val result = staticModules + wwwUrlModules
         log.debug("getModulesInfo for repoId='{}' returning {} module(s)", repoId, result.size)
         return result
     }

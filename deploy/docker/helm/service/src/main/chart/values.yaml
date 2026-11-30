@@ -711,6 +711,14 @@ config:
       #   credentials:
       #   - name: baseurl
       #     value:
+      # - name: UNITUBE
+      #   credentials:
+      #   # needle: a link whose ccm:wwwurl contains it is embedded in an iframe (required, e.g. unitube.uni-graz.at)
+      #   - name: needle
+      #     value:
+      #   # portalUrl is optional: a "portal" URL with an id parameter is rewritten to <portalUrl>?id=<id>
+      #   - name: portalUrl
+      #     value:
       ## @param config.home.registrations[0].buckets Set buckets for repository registration (externalBucket mode only). Each entry's `value` is the bucket name; optional `quota` (a plain byte count or a human-readable size like "10GB", 0/unset = no limit) is only enforced for renderingBucket, informational-only for tempBucket. Optional `keyPrefix` (e.g. `rendering`) stores all objects of that bucket below the prefix, so repositories or the rendering and temp bucket can share one S3 bucket; use distinct prefixes
       buckets: []
       # - name: renderingBucket

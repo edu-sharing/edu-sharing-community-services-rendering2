@@ -30,7 +30,8 @@ Package root: `org.edu_sharing.rendering` under `src/main/kotlin/org/edu_sharing
 handler for a node in this **fallback order** (`getRenderModule`):
 
 ```
-modulesByType[type]                              // node.mediatype
+wwwUrl needle (per repo, WwwUrlMatchingModule)   // ccm:wwwurl contains the repo's needle, module activated + passes filter
+  ?: modulesByType[type]                         // node.mediatype
   ?: modulesByRemoteRepositoryType[…]            // node.remote.repository.repositoryType
   ?: modulesByReplicationSource[…]               // ccm:replicationsource
   ?: modulesByResourceType[…]                    // ccm:ccressourcetype
@@ -38,6 +39,15 @@ modulesByType[type]                              // node.mediatype
   ?: modulesByMimeTypePrefix[mimeType.before("/")]// e.g. "image", "video"
   ?: throw ObjectTypeNotSupportedException()
 ```
+
+`WwwUrlMatchingModule` is a dispatch kind for modules whose trigger is configured per repository and so cannot be a
+static `ModuleTypeDefinition`. The one implementation is `UNITUBE` (`modules/unitube`, optional): per-repo credentials
+`needle` (required; blank never matches) and `portalUrl` (optional). `wwwUrlNeedle(repoId)` returns the needle only while
+the module is in the repo's `optionalModules` (deactivating keeps credentials, unfiltered callers must not match).
+It answers synchronously - no job, no S3: `objectLinks[0].link` is the embed URL (`toEmbedUrl`: a `portal` URL with an
+`id` becomes `<portalUrl>?id=<id>`, otherwise unchanged; only http/https is accepted, else
+`ObjectTypeNotSupportedException`). The frontend learns the needle from `/public/modules`
+(`typeMapping.wwwUrlContains`, filled per repo by `ModuleInfoController`; `portalUrl` is not exposed).
 
 To add a content type: implement `RenderModule` (and `ConversionModule` if it converts),
 declare its `ModuleTypeDefinition` (set the discriminator field that matches the dispatch

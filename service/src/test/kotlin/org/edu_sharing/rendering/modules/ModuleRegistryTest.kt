@@ -2,6 +2,7 @@ package org.edu_sharing.rendering.modules
 
 import org.edu_sharing.generated.repository.backend.services.rest.client.model.Content
 import org.edu_sharing.generated.repository.backend.services.rest.client.model.Node
+import org.edu_sharing.generated.repository.backend.services.rest.client.model.NodeRef
 import org.edu_sharing.rendering.core.dto.RenderDataResponse
 import org.edu_sharing.rendering.core.exception.ObjectTypeNotSupportedException
 import org.junit.jupiter.api.Test
@@ -143,5 +144,49 @@ class ModuleRegistryTest {
             node(mimetype = "application/x-ipynb+json")
         )
         assertSame(jupyterByMime, resolved)
+    }
+
+    // wwwurl needle dispatch
+
+    private fun wwwUrlStub(name: String, needle: String?, optional: Boolean = true) = object : WwwUrlMatchingModule {
+        override fun module() = name
+        override fun handle(node: Node) = RenderDataResponse(module = name)
+        override fun isOptionalModule() = optional
+        override fun wwwUrlNeedle(repoId: String) = needle
+    }
+
+    private fun registryWith(www: WwwUrlMatchingModule) = ModuleRegistry(
+        listOf(mapperOf(ModuleTypeDefinition(mimeTypePrefix = "image") to image)),
+        listOf(www)
+    )
+
+    private fun linkNode(url: String?, repo: String? = "home"): Node {
+        val n = node(mimetype = "image/png")
+        url?.let { n.properties!!["ccm:wwwurl"] = mutableListOf(it) }
+        repo?.let { n.ref(NodeRef().repo(it)) }
+        return n
+    }
+
+    @Test
+    fun wwwUrlMatchWinsOverStaticMatch() {
+        val www = wwwUrlStub("WWW", "unitube.example")
+        val registry = registryWith(www)
+        assertSame(www, registry.getRenderModule<RenderModule>(linkNode("https://unitube.example/x")))
+        assertSame(www, registry.getWwwUrlMatchingModules().single())
+    }
+
+    @Test
+    fun wwwUrlDispatchFallsThroughWhenFilterRejects() {
+        val registry = registryWith(wwwUrlStub("WWW", "unitube.example"))
+        assertSame(image, registry.getRenderModule<RenderModule>(linkNode("https://unitube.example/x"), onlyActivated()))
+    }
+
+    @Test
+    fun wwwUrlDispatchFallsThroughWithoutNeedleUrlOrRef() {
+        assertSame(image, registryWith(wwwUrlStub("WWW", null)).getRenderModule<RenderModule>(linkNode("https://unitube.example/x")))
+        val registry = registryWith(wwwUrlStub("WWW", "unitube.example"))
+        assertSame(image, registry.getRenderModule<RenderModule>(linkNode("https://other.example/x")))
+        assertSame(image, registry.getRenderModule<RenderModule>(linkNode(null)))
+        assertSame(image, registry.getRenderModule<RenderModule>(linkNode("https://unitube.example/x", repo = null)))
     }
 }

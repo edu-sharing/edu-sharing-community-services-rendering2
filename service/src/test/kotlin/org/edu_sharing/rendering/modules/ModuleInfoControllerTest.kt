@@ -51,3 +51,37 @@ class ModuleInfoControllerTest(@param:Autowired val mockMvc: MockMvc) {
         assert(prefixTypeModuleEntry?.typeMapping?.mimeTypeSuffix == null)
     }*/
 }
+
+/** Plain unit test (no Spring context) for the per-repository wwwurl entries of `/public/modules`. */
+class ModuleInfoControllerWwwUrlTest {
+
+    private val registrationService = io.mockk.mockk<org.edu_sharing.rendering.edusharingRepo.services.RepositoryRegistrationStorageService>()
+
+    private fun controllerWith(needle: String?): ModuleInfoController {
+        io.mockk.every { registrationService.getRegistrationByRepoId("home") } returns java.util.Optional.of(
+            org.edu_sharing.rendering.edusharingRepo.entity.RepositoryRegistration(repoId = "home", url = "http://repo", publicKey = "k")
+        )
+        val module = object : WwwUrlMatchingModule {
+            override fun module() = "UNITUBE"
+            override fun handle(node: org.edu_sharing.generated.repository.backend.services.rest.client.model.Node) =
+                org.edu_sharing.rendering.core.dto.RenderDataResponse(module = "UNITUBE")
+            override fun isOptionalModule() = true
+            override fun wwwUrlNeedle(repoId: String) = needle
+        }
+        return ModuleInfoController(ModuleRegistry(emptyList(), listOf(module)), registrationService)
+    }
+
+    @org.junit.jupiter.api.Test
+    fun listsUnitubeEntryWithNeedleWhenActive() {
+        val result = controllerWith("unitube.example").getModulesInfo("home")
+        kotlin.test.assertEquals(
+            listOf(RenderModuleInfo("UNITUBE", ModuleTypeDefinition(wwwUrlContains = "unitube.example"))),
+            result
+        )
+    }
+
+    @org.junit.jupiter.api.Test
+    fun omitsUnitubeEntryWithoutNeedle() {
+        kotlin.test.assertEquals(emptyList(), controllerWith(null).getModulesInfo("home"))
+    }
+}

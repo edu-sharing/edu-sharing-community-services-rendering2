@@ -25,6 +25,9 @@ class ModuleRegistry(
         .distinct()
         .associateBy { it.module() }
 
+    private final val wwwUrlMatchingModules: List<WwwUrlMatchingModule> =
+        modulesByName.values.filterIsInstance<WwwUrlMatchingModule>()
+
     private final val modulesByType: MutableMap<String, RenderModule> = mutableMapOf()
     private final val moduleByMimeType: MutableMap<String, RenderModule> = mutableMapOf()
     private final val modulesByMimeTypePrefix: MutableMap<String, RenderModule> = mutableMapOf()
@@ -97,6 +100,19 @@ class ModuleRegistry(
     }
 
     fun <T: RenderModule> getRenderModule(node: Node, moduleFilter: (RenderModule) -> Boolean = { true }): T {
+        // A per-repository wwwurl needle wins over the static chain (as the legacy plugin ran before module selection)
+        val wwwUrl = node.properties?.get("ccm:wwwurl")?.firstOrNull()
+        val repoId = node.ref?.repo
+        if (!wwwUrl.isNullOrBlank() && !repoId.isNullOrBlank()) {
+            wwwUrlMatchingModules.firstOrNull { module ->
+                val needle = module.wwwUrlNeedle(repoId)
+                !needle.isNullOrBlank() && wwwUrl.contains(needle) && moduleFilter(module)
+            }?.let {
+                log.debug("Resolved module '{}' via wwwurl needle", it.module())
+                @Suppress("UNCHECKED_CAST")
+                return it as T
+            }
+        }
         val location = node.properties?.getOrDefault("cclom:location", mutableListOf(""))[0]
         val hasLocalContent = location.isNullOrBlank() && !node.content?.hash.isNullOrBlank()
         return getRenderModule(
@@ -109,6 +125,8 @@ class ModuleRegistry(
             moduleFilter = moduleFilter
         )
     }
+
+    fun getWwwUrlMatchingModules(): List<WwwUrlMatchingModule> = wwwUrlMatchingModules
 
     fun getModuleTypeMapperList() = moduleTypeMapper
 }
