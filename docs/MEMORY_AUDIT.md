@@ -119,6 +119,11 @@ streams without a known total length.
 `security/NodePermissionSessionContextRepository.kt:73-79`; serializer
 `config/SessionConfig.kt:39-64`
 
+> **Update (`maven/feature/10.0-sessionRace`):** the two lists are now one session attribute per
+> node (`node:<id>`, `nodePermission:<id>`), written only when they change, so the whole-list
+> rewrite on every `setAttribute` is gone. The number of nodes per session is still not capped,
+> and the full `Node` is still stored.
+
 Each Spring Session holds two Redis-backed `MutableList`s — `"nodes"` (full edu-sharing
 `Node` objects) and `"permissions"`. `saveNode` de-dupes by id but has **no cap**:
 
