@@ -11,7 +11,19 @@ import org.springframework.web.context.request.RequestContextHolder
 import org.springframework.web.context.request.ServletRequestAttributes
 import java.time.LocalDateTime
 
-private const val PERMISSIONS = "permissions"
+/**
+ * Session attribute prefix of a node permission: one attribute per node, `nodePermission:<nodeId>`.
+ *
+ * The session lives in Redis (Spring Session): every request works on its own copy of it and writes
+ * back the attributes it set when its response is committed. With all permissions in one list
+ * attribute, a request that had read the list before a parallel render call saved a new permission
+ * wrote the stale list back and erased that permission, and the browser got 403 for the node's
+ * assets. With one attribute per node, a request only writes the permissions it changed.
+ */
+internal const val NODE_PERMISSION_PREFIX = "nodePermission:"
+
+/** A check renews a permission's last access, but saves it at most this often. */
+private const val ACCESS_REFRESH_INTERVAL_SECONDS = 1L
 
 @Component
 class NodePermissionSessionContextRepository(
@@ -40,70 +52,75 @@ class NodePermissionSessionContextRepository(
         )
     }
 
-    @Suppress("UNCHECKED_CAST")
-    private fun readNodePermissionsFromSession(session: HttpSession?): MutableList<NodePermission>? {
-        val permissionsFromSession = session?.getAttribute(PERMISSIONS) ?: return null
+    private fun key(nodeId: String) = NODE_PERMISSION_PREFIX + nodeId
 
-        if (permissionsFromSession !is MutableList<*> || !permissionsFromSession.all { it is NodePermission }) {
+    private fun readNodePermission(session: HttpSession, attributeName: String): NodePermission? {
+        val value = session.getAttribute(attributeName) ?: return null
+        if (value !is NodePermission) {
             log.warn(
-                "{} did not contain a SecurityContext but contained: '{}'; are you improperly modifying the HttpSession directly (you should always use NodePermissionSessionContextRepository) or using the HttpSession attribute reserved for this class?",
-                PERMISSIONS,
-                permissionsFromSession
+                "{} did not contain a NodePermission but contained: '{}'; are you improperly modifying the HttpSession directly (you should always use NodePermissionSessionContextRepository) or using the HttpSession attribute reserved for this class?",
+                attributeName,
+                value
             )
             return null
         }
-
-        return permissionsFromSession as MutableList<NodePermission>
+        return value
     }
 
     /**
-     * removes all nodePermissions from the session object that aren't valid anymore caused by lifetime
+     * Removes the node permissions whose lifetime is over, and their nodes. Writes to the session only
+     * for those: a request that changes nothing must not write, or it would overwrite what a parallel
+     * request saved meanwhile.
      */
     fun validateSessionPermissions() {
         val session = getSession(false) ?: return
-        val nodePermissions = readNodePermissionsFromSession(session) ?: return
         val now = LocalDateTime.now()
-        val allExpiredNodeIds = nodePermissions.filter { now.isAfter(it.lastAccessDate.plusSeconds(getExpirationTime(it))) }.map { it.nodeId }
-        if (allExpiredNodeIds.isNotEmpty()) {
-            log.debug("Expiring ${allExpiredNodeIds.size} node permission(s) from session: $allExpiredNodeIds")
-        }
-        nodePermissions.removeAll { it.nodeId in allExpiredNodeIds }
-        nodeSessionContextRepository.removeAll(allExpiredNodeIds)
-        if (nodePermissions.isEmpty()) {
-            session.removeAttribute(PERMISSIONS)
-        } else {
-            session.setAttribute(PERMISSIONS, nodePermissions)
+        val expiredNodeIds = session.attributeNames.toList()
+            .filter { it.startsWith(NODE_PERMISSION_PREFIX) }
+            .mapNotNull { name ->
+                val nodePermission = readNodePermission(session, name) ?: return@mapNotNull null
+                if (!now.isAfter(nodePermission.lastAccessDate.plusSeconds(getExpirationTime(nodePermission)))) {
+                    return@mapNotNull null
+                }
+                session.removeAttribute(name)
+                nodePermission.nodeId
+            }
+        if (expiredNodeIds.isNotEmpty()) {
+            log.debug("Expired ${expiredNodeIds.size} node permission(s) from session: $expiredNodeIds")
+            nodeSessionContextRepository.removeAll(expiredNodeIds)
         }
     }
 
     fun saveNodePermission(nodePermission: NodePermission) {
         val session = getSession(true) ?: return
-        val nodePermissions = readNodePermissionsFromSession(session) ?: mutableListOf()
-        nodePermissions.removeAll { it.nodeId == nodePermission.nodeId && it.repoId == nodePermission.repoId }
-        nodePermissions.add(nodePermission)
-        session.setAttribute(PERMISSIONS, nodePermissions)
+        session.setAttribute(key(nodePermission.nodeId), nodePermission)
     }
 
+    /**
+     * Whether the session holds this permission for the node. A check counts as an access and renews
+     * the permission's lifetime, so a node in use (a PDF whose pages load while it is read) keeps it.
+     */
     fun hasPermission(nodeId: String, permission: String): Boolean {
         val session = getSession(false) ?: run {
             log.debug("Permission check for nodeId=$nodeId: denied (no session)")
             return false
         }
-        val nodePermissions = readNodePermissionsFromSession(session) ?: run {
-            log.debug("Permission check for nodeId=$nodeId: denied (no permissions in session)")
+        val nodePermission = findNodePermission(session, nodeId) ?: run {
+            log.debug("Permission check for nodeId=$nodeId: denied (no permission in session)")
             return false
         }
-
-        val result = findNodePermission(nodePermissions, nodeId)?.hasPermission(permission) == true
+        val now = LocalDateTime.now()
+        if (nodePermission.lastAccessDate.plusSeconds(ACCESS_REFRESH_INTERVAL_SECONDS).isBefore(now)) {
+            session.setAttribute(key(nodePermission.nodeId), nodePermission.copy(lastAccessDate = now))
+        }
+        val result = nodePermission.hasPermission(permission)
         log.debug("Permission check for nodeId=$nodeId, permission=$permission: ${if (result) "allowed" else "denied"}")
         return result
     }
 
     fun getNodePermission(nodeId: String): NodePermission? {
         val session = getSession(false) ?: return null
-        val nodePermissions = readNodePermissionsFromSession(session) ?: return null
-
-        return findNodePermission(nodePermissions, nodeId)
+        return findNodePermission(session, nodeId)
     }
 
     /**
@@ -112,11 +129,11 @@ class NodePermissionSessionContextRepository(
      * the original node's id. On a direct miss, resolve the original id through the signed
      * reference node in the session and answer with the reference's permissions.
      */
-    private fun findNodePermission(nodePermissions: List<NodePermission>, nodeId: String): NodePermission? {
-        nodePermissions.firstOrNull { it.nodeId == nodeId }?.let { return it }
+    private fun findNodePermission(session: HttpSession, nodeId: String): NodePermission? {
+        readNodePermission(session, key(nodeId))?.let { return it }
         val referenceNode = nodeSessionContextRepository.getNode(nodeId) ?: return null
         if (referenceNode.ref.id == nodeId) return null
         log.debug("Resolved nodeId=$nodeId to collection reference ${referenceNode.ref.id} for permission lookup")
-        return nodePermissions.firstOrNull { it.nodeId == referenceNode.ref.id }
+        return readNodePermission(session, key(referenceNode.ref.id))
     }
 }
