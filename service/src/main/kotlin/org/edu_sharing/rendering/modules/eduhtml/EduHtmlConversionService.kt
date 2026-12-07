@@ -115,9 +115,11 @@ class EduHtmlConversionService(
     /**
      * Locates the archive root by finding the entry-point file. Entries are scanned once and
      * matched against [candidates] (an entry matches a candidate when its path equals the
-     * candidate or ends with `"/" + candidate`, i.e. on a path-segment boundary). The root for
-     * the **highest-priority** matched candidate is returned, so e.g. `index.html` wins over a
-     * fallback `story.html` when both are present.
+     * candidate or ends with `"/" + candidate`, i.e. on a path-segment boundary). Of several
+     * matches of one candidate the shallowest root wins, independent of the entry order in the
+     * archive (a nested `lib/demo/index.html` must not shadow the package's own `index.html`).
+     * The root for the **highest-priority** matched candidate is returned, so e.g. `index.html`
+     * wins over a fallback `story.html` when both are present.
      */
     private fun getZipRootPath(zipFile: ZipFile, candidates: List<String>): String {
         val rootsByCandidate = HashMap<String, String>()
@@ -125,10 +127,12 @@ class EduHtmlConversionService(
             if (!entry.isDirectory) {
                 val name = entry.name
                 for (candidate in candidates) {
-                    if (candidate !in rootsByCandidate &&
-                        (name == candidate || name.endsWith("/$candidate"))
-                    ) {
-                        rootsByCandidate[candidate] = name.removeSuffix(candidate)
+                    if (name == candidate || name.endsWith("/$candidate")) {
+                        val root = name.removeSuffix(candidate)
+                        val current = rootsByCandidate[candidate]
+                        if (current == null || root.count { it == '/' } < current.count { it == '/' }) {
+                            rootsByCandidate[candidate] = root
+                        }
                     }
                 }
             }

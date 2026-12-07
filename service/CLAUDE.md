@@ -34,10 +34,23 @@ modulesByType[type]                              // node.mediatype
   ?: modulesByRemoteRepositoryType[…]            // node.remote.repository.repositoryType
   ?: modulesByReplicationSource[…]               // ccm:replicationsource
   ?: modulesByResourceType[…]                    // ccm:ccressourcetype
+  ?: fallbackModulesByResourceType[…]            // same key, only if the primary is missing/filtered out
   ?: moduleByMimeType[mimeType]                   // exact "prefix/suffix"
   ?: modulesByMimeTypePrefix[mimeType.before("/")]// e.g. "image", "video"
   ?: throw ObjectTypeNotSupportedException()
 ```
+
+Every step goes through the caller's module filter (`RenderDataService`: `ModulePermissionService.hasModuleAccess`,
+i.e. an optional module counts only while it is in the repo's `optionalModules`).
+`ModuleTypeMapper.fallbackModuleTypeAssociations()` (resource type keys only) declares the fallbacks. The one
+user is **SCORM → eduhtml** (KUNIGRAZ-8, legacy `ESModule::setModuleByResource`): `ADL SCORM` / `IMS Common Cartridge`
+go to `SCORM` (Moodle) when it is activated for the repo, otherwise to `EDUHTML`, which needs to be activated itself
+(it is optional too; with neither, dispatch falls through to the mimetype). `ModuleInfoController` lists a fallback
+entry only where no available module claims the same key, because the frontend's `ModuleInfoService` keeps one
+module per key (`Map.set`, last wins). The entry page comes from `EduHtmlService.resolveMainEntity`: a SCORM node with the
+subtype `articulate storyline` (`ccm:ccresourcesubtype`) gets `story.html`, otherwise `ccm:ccressourcemainentity`
+applies, otherwise `index.html`, `index.htm`, `story.html`. `EduHtmlService` reuses only active jobs of its own module, so
+(de)activating SCORM never hands out the other module's job. The eduhtml rendering left over in S3 is removed by the cache cleaner.
 
 To add a content type: implement `RenderModule` (and `ConversionModule` if it converts),
 declare its `ModuleTypeDefinition` (set the discriminator field that matches the dispatch

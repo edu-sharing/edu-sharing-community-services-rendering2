@@ -144,4 +144,50 @@ class ModuleRegistryTest {
         )
         assertSame(jupyterByMime, resolved)
     }
+
+    // SCORM -> eduhtml fallback (legacy ESModule::setModuleByResource)
+    private val scorm = stubModule("SCORM", optional = true)
+    private val eduHtml = stubModule("EDUHTML", optional = true)
+    private val noConversion = stubModule("NOCONVERSION")
+
+    private val fallbackRegistry = ModuleRegistry(
+        listOf(
+            mapperOf(ModuleTypeDefinition(resourceType = "ADL SCORM") to scorm),
+            object : ModuleTypeMapper {
+                override fun moduleTypeAssociations() = listOf(ModuleTypeDefinition(resourceType = "eduhtml") to eduHtml)
+                override fun fallbackModuleTypeAssociations() =
+                    listOf(ModuleTypeDefinition(resourceType = "ADL SCORM") to eduHtml)
+            },
+            mapperOf(ModuleTypeDefinition(mimeTypePrefix = "application") to noConversion),
+        )
+    )
+
+    private fun scormNode() = Node().mimetype("application/zip")
+        .properties(mutableMapOf("ccm:ccressourcetype" to mutableListOf("ADL SCORM")))
+
+    @Test
+    fun scormResolvesToScormWhenActivated() {
+        assertSame(scorm, fallbackRegistry.getRenderModule<RenderModule>(scormNode(), onlyActivated("SCORM", "EDUHTML")))
+    }
+
+    @Test
+    fun scormFallsBackToEduHtmlWhenScormIsNotActivated() {
+        assertSame(eduHtml, fallbackRegistry.getRenderModule<RenderModule>(scormNode(), onlyActivated("EDUHTML")))
+    }
+
+    @Test
+    fun scormFallsThroughToMimetypeWhenNeitherIsActivated() {
+        assertSame(noConversion, fallbackRegistry.getRenderModule<RenderModule>(scormNode(), onlyActivated()))
+    }
+
+    @Test
+    fun fallbackWithoutResourceTypeIsRejected() {
+        assertThrows<IllegalArgumentException> {
+            ModuleRegistry(listOf(object : ModuleTypeMapper {
+                override fun moduleTypeAssociations() = emptyList<Pair<ModuleTypeDefinition, RenderModule>>()
+                override fun fallbackModuleTypeAssociations() =
+                    listOf(ModuleTypeDefinition(mimeTypePrefix = "application") to eduHtml)
+            }))
+        }
+    }
 }
