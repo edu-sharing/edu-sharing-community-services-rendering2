@@ -85,3 +85,62 @@ class ModuleInfoControllerWwwUrlTest {
         kotlin.test.assertEquals(emptyList(), controllerWith(null).getModulesInfo("home"))
     }
 }
+
+/** `/public/modules` lists a fallback association only where the primary module is not available. */
+class ModuleInfoControllerFallbackTest {
+
+    private val registrationService = io.mockk.mockk<org.edu_sharing.rendering.edusharingRepo.services.RepositoryRegistrationStorageService>()
+
+    private fun stub(name: String) = object : RenderModule {
+        override fun module() = name
+        override fun handle(node: org.edu_sharing.generated.repository.backend.services.rest.client.model.Node) =
+            org.edu_sharing.rendering.core.dto.RenderDataResponse(module = name)
+        override fun isOptionalModule() = true
+    }
+
+    private val scorm = stub("SCORM")
+    private val eduHtml = stub("EDUHTML")
+    private val scormType = ModuleTypeDefinition(resourceType = "ADL SCORM")
+    private val eduHtmlType = ModuleTypeDefinition(resourceType = "eduhtml")
+
+    private fun modulesFor(vararg optionalModules: String): List<RenderModuleInfo> {
+        io.mockk.every { registrationService.getRegistrationByRepoId("home") } returns java.util.Optional.of(
+            org.edu_sharing.rendering.edusharingRepo.entity.RepositoryRegistration(
+                repoId = "home", url = "http://repo", publicKey = "k", optionalModules = optionalModules.toMutableList()
+            )
+        )
+        val registry = ModuleRegistry(
+            listOf(
+                object : ModuleTypeMapper {
+                    override fun moduleTypeAssociations() = listOf(scormType to scorm)
+                },
+                object : ModuleTypeMapper {
+                    override fun moduleTypeAssociations() = listOf(eduHtmlType to eduHtml)
+                    override fun fallbackModuleTypeAssociations() = listOf(scormType to eduHtml)
+                },
+            )
+        )
+        return ModuleInfoController(registry, registrationService).getModulesInfo("home")
+    }
+
+    @org.junit.jupiter.api.Test
+    fun mapsScormToEduHtmlWhenScormIsNotActivated() {
+        kotlin.test.assertEquals(
+            listOf(RenderModuleInfo("EDUHTML", eduHtmlType), RenderModuleInfo("EDUHTML", scormType)),
+            modulesFor("EDUHTML")
+        )
+    }
+
+    @org.junit.jupiter.api.Test
+    fun listsOnlyScormForScormWhenActivated() {
+        kotlin.test.assertEquals(
+            listOf(RenderModuleInfo("SCORM", scormType), RenderModuleInfo("EDUHTML", eduHtmlType)),
+            modulesFor("SCORM", "EDUHTML")
+        )
+    }
+
+    @org.junit.jupiter.api.Test
+    fun listsNoFallbackWhenEduHtmlIsNotActivated() {
+        kotlin.test.assertEquals(emptyList(), modulesFor())
+    }
+}

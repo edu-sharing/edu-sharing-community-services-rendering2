@@ -15,6 +15,11 @@ edusharing_services_rendering2_rabbitmq:
   ## @param edusharing_services_rendering2_rabbitmq.enabled Enable rabbitmq
   enabled: true
 
+  networkPolicy:
+    ## @param edusharing_services_rendering2_rabbitmq.networkPolicy.clients Set app names of the pods allowed to connect, must match the nameOverride of the clients
+    clients:
+      - edusharing-services-rendering2-service
+
   image:
     ## @param edusharing_services_rendering2_rabbitmq.image.name Set rabbitmq image name
     name: ${docker.edu_sharing.community.common.rabbitmq.name}
@@ -104,6 +109,12 @@ edusharing_services_rendering2_storage_minio:
   ## @param edusharing_services_rendering2_storage_minio.enabled Enable minio
   enabled: false
 
+  networkPolicy:
+    ## @param edusharing_services_rendering2_storage_minio.networkPolicy.clients Set app names of the pods allowed to connect, must match the nameOverride of the clients
+    clients:
+      - edusharing-services-rendering2-service
+      - edusharing-services-rendering2-lumi
+
   ## @param edusharing_services_rendering2_storage_minio.nameOverride Override minio name
   nameOverride: *storageNameOverride
 
@@ -169,6 +180,12 @@ edusharing_services_rendering2_storage_rustfs:
   ## @param edusharing_services_rendering2_storage_rustfs.enabled Enable rustfs
   enabled: true
 
+  networkPolicy:
+    ## @param edusharing_services_rendering2_storage_rustfs.networkPolicy.clients Set app names of the pods allowed to connect, must match the nameOverride of the clients
+    clients:
+      - edusharing-services-rendering2-service
+      - edusharing-services-rendering2-lumi
+
   ## @param edusharing_services_rendering2_storage_rustfs.nameOverride Override rustfs name
   nameOverride: *storageNameOverride
 
@@ -205,6 +222,12 @@ edusharing_services_rendering2_mongodb:
 
   ## @param edusharing_services_rendering2_mongodb.enabled Enable mongodb
   enabled: true
+
+  networkPolicy:
+    ## @param edusharing_services_rendering2_mongodb.networkPolicy.clients Set app names of the pods allowed to connect, must match the nameOverride of the clients
+    clients:
+      - edusharing-services-rendering2-service
+      - edusharing-services-rendering2-lumi
 
   ## @param edusharing_services_rendering2_mongodb.nameOverride Override mongodb name
   nameOverride: &mongoNameOverride edusharing-services-rendering2-mongodb
@@ -269,6 +292,11 @@ edusharing_services_rendering2_rediscluster:
   ## @param edusharing_services_rendering2_rediscluster.enabled Enable rediscluster
   enabled: true
 
+  networkPolicy:
+    ## @param edusharing_services_rendering2_rediscluster.networkPolicy.clients Set app names of the pods allowed to connect, must match the nameOverride of the clients
+    clients:
+      - edusharing-services-rendering2-service
+
   image:
     ## @param edusharing_services_rendering2_rediscluster.image.name Set rediscluster image name
     name: ${docker.edu_sharing.community.common.redis-cluster.name}
@@ -318,6 +346,11 @@ edusharing_services_rendering2_document_converter:
   ## @param edusharing_services_rendering2_document_converter.enabled Enable rendering2 document converter
   enabled: true
 
+  networkPolicy:
+    ## @param edusharing_services_rendering2_document_converter.networkPolicy.clients Set app names of the pods allowed to connect, must match the nameOverride of the clients
+    clients:
+      - edusharing-services-rendering2-service
+
   ## @param edusharing_services_rendering2_document_converter.nameOverride Override rendering2 document converter name
   nameOverride: &documentConverterNameOverride edusharing-services-rendering2-document-converter
 
@@ -333,6 +366,11 @@ edusharing_services_rendering2_jupyter_converter:
   ## @param edusharing_services_rendering2_jupyter_converter.enabled Enable rendering2 jupyter converter
   enabled: true
 
+  networkPolicy:
+    ## @param edusharing_services_rendering2_jupyter_converter.networkPolicy.clients Set app names of the pods allowed to connect, must match the nameOverride of the clients
+    clients:
+      - edusharing-services-rendering2-service
+
   ## @param edusharing_services_rendering2_jupyter_converter.nameOverride Override rendering2 jupyter converter name
   nameOverride: &jupyterConverterNameOverride edusharing-services-rendering2-jupyter-converter
 
@@ -347,6 +385,11 @@ edusharing_services_rendering2_lumi:
 
   ## @param edusharing_services_rendering2_lumi.enabled Enable rendering2 lumi
   enabled: true
+
+  networkPolicy:
+    ## @param edusharing_services_rendering2_lumi.networkPolicy.clients Set app names of the pods allowed to connect, must match the nameOverride of the clients
+    clients:
+      - edusharing-services-rendering2-service
 
   config:
 
@@ -401,6 +444,11 @@ edusharing_services_rendering2_service:
 
   ## @param edusharing_services_rendering2_service.enabled Enable rendering2 service
   enabled: true
+
+  networkPolicy:
+    ## @param edusharing_services_rendering2_service.networkPolicy.clients Set app names of the pods allowed to connect, must match the nameOverride of the clients
+    clients:
+      - edusharing-repository-service
 
   config:
 

@@ -34,6 +34,7 @@ class ModuleRegistry(
     private final val modulesByReplicationSource: MutableMap<String, RenderModule> = mutableMapOf()
     private final val modulesByResourceType: MutableMap<String, RenderModule> = mutableMapOf()
     private final val modulesByRemoteRepositoryType: MutableMap<String, RenderModule> = mutableMapOf()
+    private final val fallbackModulesByResourceType: MutableMap<String, RenderModule> = mutableMapOf()
 
     init {
         moduleTypeMapper.forEach { mapper ->
@@ -54,6 +55,14 @@ class ModuleRegistry(
                         modulesByMimeTypePrefix[typeDefinition.mimeTypePrefix] = mapper
                     }
                 }
+            }
+        }
+        moduleTypeMapper.forEach { mapper ->
+            mapper.fallbackModuleTypeAssociations().forEach { (typeDefinition, module) ->
+                requireNotNull(typeDefinition.resourceType) {
+                    "Fallback association of module '${module.module()}' must define a resourceType: $typeDefinition"
+                }
+                fallbackModulesByResourceType[typeDefinition.resourceType] = module
             }
         }
         log.debug(
@@ -93,6 +102,7 @@ class ModuleRegistry(
                 ?.takeIf(moduleFilter)
                 ?.also { log.debug("Resolved module '{}' via replicationSource='{}'", it.module(), replicationSource) }
             ?: modulesByResourceType[resourceType ?: ""]?.takeIf(moduleFilter)?.also { log.debug("Resolved module '{}' via resourceType='{}'", it.module(), resourceType) }
+            ?: fallbackModulesByResourceType[resourceType ?: ""]?.takeIf(moduleFilter)?.also { log.debug("Resolved fallback module '{}' via resourceType='{}'", it.module(), resourceType) }
             ?: moduleByMimeType[mimeType]?.takeIf(moduleFilter)?.also { log.debug("Resolved module '{}' via mimeType='{}'", it.module(), mimeType) }
             ?: modulesByMimeTypePrefix[mimeType.substringBefore("/")]?.takeIf(moduleFilter)?.also { log.debug("Resolved module '{}' via mimeTypePrefix='{}'", it.module(), mimeType.substringBefore("/")) }
             ?: throw ObjectTypeNotSupportedException()
