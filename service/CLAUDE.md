@@ -314,6 +314,16 @@ typing enabled — this is what makes `SecurityContext`, `Duration`, `Long`, etc
 Node permissions are cached via `NodeSessionContextRepository`. If you touch session
 serialization, keep `SessionConfigTest` green (it asserts the Kotlin/Security round-trip).
 
+Each request works on its own copy of the session and writes back only the attributes it set or
+removed, when its response is committed; requests of one browser session run in parallel (a page
+with several objects). So `NodePermissionSessionContextRepository` and `NodeSessionContextRepository`
+keep **one attribute per node** (`nodePermission:<nodeId>`, `node:<nodeId>`) and write only what
+changed: a shared list attribute, rewritten by every request, let a request erase a permission a
+parallel render call had just saved (403 for that node's assets). `ConcurrentSessionRequestsTest`
+replays such interleavings through the real serializer; keep it green. A final class stored as an
+attribute of its own needs its type in the JSON (`@JsonTypeInfo` on `NodePermission`): default
+typing only adds `@class` to non-final classes.
+
 ## Kotlin / Jackson specifics
 - `-Xjsr305=strict` + JSpecify: nullability is enforced against Spring's annotated APIs.
 - The kotlin-allopen plugin opens `@Document` classes (MongoDB needs a no-arg/open class).

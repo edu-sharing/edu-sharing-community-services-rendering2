@@ -35,8 +35,8 @@ class NodePermissionSessionContextRepositoryTest {
     fun validateSessionPermissionsFallsBackToDefaultExpirationWhenNoModuleResolves() {
         val session = MockHttpSession()
         session.setAttribute(
-            "permissions",
-            mutableListOf(NodePermission("repo", "node-1", setOf("Read"), LocalDateTime.now().minusHours(1)))
+            NODE_PERMISSION_PREFIX + "node-1",
+            NodePermission("repo", "node-1", setOf("Read"), LocalDateTime.now().minusHours(1))
         )
         val request = MockHttpServletRequest()
         request.setSession(session)
@@ -48,13 +48,13 @@ class NodePermissionSessionContextRepositoryTest {
         // must not propagate the exception; the permission is expired against the default time and cleaned up
         assertDoesNotThrow { underTest.validateSessionPermissions() }
 
-        assertNull(session.getAttribute("permissions"))
+        assertNull(session.getAttribute(NODE_PERMISSION_PREFIX + "node-1"))
         verify { nodeSessionContextRepository.removeAll(listOf("node-1")) }
     }
 
     private fun sessionWithPermissions(vararg permissions: NodePermission) {
         val session = MockHttpSession()
-        session.setAttribute("permissions", permissions.toMutableList())
+        permissions.forEach { session.setAttribute(NODE_PERMISSION_PREFIX + it.nodeId, it) }
         val request = MockHttpServletRequest()
         request.setSession(session)
         RequestContextHolder.setRequestAttributes(ServletRequestAttributes(request))
