@@ -8,13 +8,18 @@ import org.springframework.stereotype.Component
 import org.springframework.web.context.request.RequestContextHolder
 import org.springframework.web.context.request.ServletRequestAttributes
 
+/**
+ * The nodes rendered in a session, one session attribute per node (`node:<nodeId>`), for the same
+ * reason as the node permissions ([NODE_PERMISSION_PREFIX]): a request writes only the nodes it
+ * changed, so it cannot erase a node a parallel request saved.
+ */
 @Component
 class NodeSessionContextRepository {
 
     private val log = LoggerFactory.getLogger(javaClass)
 
     companion object {
-        const val NODES = "nodes"
+        const val NODE_PREFIX = "node:"
     }
 
     private fun getSession(createSession: Boolean): HttpSession? {
@@ -23,50 +28,44 @@ class NodeSessionContextRepository {
         )
     }
 
+    private fun key(nodeId: String) = NODE_PREFIX + nodeId
+
     fun saveNode(node: Node) {
         val session = getSession(true) ?: return
-        val nodes = readNodesFromSession(session) ?: mutableListOf()
-        nodes.removeAll { it.ref.id == node.ref.id }
-        nodes.add(node)
-        session.setAttribute(NODES, nodes)
+        session.setAttribute(key(node.ref.id), node)
     }
 
-    @Suppress("UNCHECKED_CAST")
-    private fun readNodesFromSession(session: HttpSession?): MutableList<Node>? {
-        val nodesFromSession = session?.getAttribute(NODES) ?: return null
-
-        if (nodesFromSession !is MutableList<*> || !nodesFromSession.all { it is Node }) {
+    private fun readNode(session: HttpSession, attributeName: String): Node? {
+        val value = session.getAttribute(attributeName) ?: return null
+        if (value !is Node) {
             log.warn(
-                "{} did not contain valid nodes but contained: '{}'; are you improperly modifying the HttpSession directly (you should always use NodeSessionContextRepository) or using the HttpSession attribute reserved for this class?",
-                NODES,
-                nodesFromSession
+                "{} did not contain a node but contained: '{}'; are you improperly modifying the HttpSession directly (you should always use NodeSessionContextRepository) or using the HttpSession attribute reserved for this class?",
+                attributeName,
+                value
             )
             return null
         }
-
-        return nodesFromSession as MutableList<Node>
+        return value
     }
 
     fun getNode(nodeId: String): Node? {
         val session = getSession(false) ?: return null
-        val nodes = readNodesFromSession(session) ?: return null
 
         // nodes are stored under their reference id; assets/jobs of a collection reference
         // are keyed by the original's id, so also resolve via the signed reference node
-        val node = nodes.firstOrNull { it.ref.id == nodeId }
-            ?: nodes.firstOrNull { it.collectionRefOriginalId() == nodeId }
+        val node = readNode(session, key(nodeId))
+            ?: session.attributeNames.toList()
+                .filter { it.startsWith(NODE_PREFIX) }
+                .firstNotNullOfOrNull { name -> readNode(session, name)?.takeIf { it.collectionRefOriginalId() == nodeId } }
         log.debug("Node session cache ${if (node != null) "hit" else "miss"} for nodeId=$nodeId")
         return node
     }
 
+    /** Removes these nodes; writes to the session only for nodes it holds. */
     fun removeAll(nodeIds: List<String>) {
         val session = getSession(false) ?: return
-        val nodes = readNodesFromSession(session) ?: mutableListOf()
-        nodes.removeAll { it.ref.id in nodeIds }
-        if (nodes.isEmpty()) {
-            session.removeAttribute(NODES)
-        } else {
-            session.setAttribute(NODES, nodes)
-        }
+        nodeIds.map(::key)
+            .filter { session.getAttribute(it) != null }
+            .forEach(session::removeAttribute)
     }
 }

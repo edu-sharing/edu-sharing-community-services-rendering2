@@ -2,28 +2,34 @@
 
 ### Global parameters
 
-| Name                                        | Description                                   | Value                  |
-| ------------------------------------------- | --------------------------------------------- | ---------------------- |
-| `global.annotations`                        | Set global annotations                        | `{}`                   |
-| `global.cluster.cert.annotations`           | Set global cluster cert annotations           | `{}`                   |
-| `global.cluster.ingress.ingressClassName`   | Set global cluster ingressClass name          | `nginx`                |
-| `global.cluster.istio.enabled`              | Enable Istio Service mesh                     | `false`                |
-| `global.cluster.istio.gateway.selector.app` | Set global cluster Istio selector app         | `istio-ingressgateway` |
-| `global.cluster.pdb.enabled`                | Enable PDB                                    | `false`                |
-| `global.cluster.storage.data.permission`    | Enable global custom data storage permissions | `false`                |
-| `global.cluster.storage.data.spec`          | Set data storage spec                         | `{}`                   |
-| `global.debug`                              | Enable global debugging                       | `false`                |
-| `global.image.pullPolicy`                   | Set global image pullPolicy                   | `Always`               |
-| `global.image.pullSecrets`                  | Set global image pullSecrets                  | `[]`                   |
-| `global.image.registry`                     | Set global image container registry           | `${docker.registry}`   |
-| `global.image.repository`                   | Set global image container repository         | `${docker.repository}` |
-| `global.image.common`                       | Set global image container common             | `${docker.common}`     |
-| `global.metrics.rules.enabled`              | Enable metrics rules                          | `false`                |
-| `global.metrics.scrape.interval`            | Set prometheus scrape interval                | `60s`                  |
-| `global.metrics.scrape.timeout`             | Set prometheus scrape timeout                 | `60s`                  |
-| `global.metrics.servicemonitor.enabled`     | Enable metrics service monitor                | `false`                |
-| `global.password`                           | Set global password                           | `""`                   |
-| `global.security`                           | Set global security parameters                | `{}`                   |
+| Name                                                               | Description                                                                              | Value                  |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ---------------------- |
+| `global.annotations`                                               | Set global annotations                                                                   | `{}`                   |
+| `global.cluster.cert.annotations`                                  | Set global cluster cert annotations                                                      | `{}`                   |
+| `global.cluster.ingress.ingressClassName`                          | Set global cluster ingressClass name                                                     | `nginx`                |
+| `global.cluster.istio.enabled`                                     | Enable Istio Service mesh                                                                | `false`                |
+| `global.cluster.istio.gateway.selector.app`                        | Set global cluster Istio selector app                                                    | `istio-ingressgateway` |
+| `global.cluster.networkPolicy.enabled`                             | Enable NetworkPolicies (ingress only, opt-in)                                            | `false`                |
+| `global.cluster.networkPolicy.strict`                              | Deny access instead of allowing the whole namespace if a chart has no clients configured | `false`                |
+| `global.cluster.networkPolicy.ingressController.namespaceSelector` | Set namespace selector of the ingress controller                                         | `{}`                   |
+| `global.cluster.networkPolicy.istioGateway.namespaceSelector`      | Set namespace selector of the istio ingress gateway                                      | `{}`                   |
+| `global.cluster.networkPolicy.prometheus.namespaceSelector`        | Set namespace selector of prometheus                                                     | `{}`                   |
+| `global.cluster.networkPolicy.extraIngress`                        | Set additional ingress rules for all network policies                                    | `[]`                   |
+| `global.cluster.pdb.enabled`                                       | Enable PDB                                                                               | `false`                |
+| `global.cluster.storage.data.permission`                           | Enable global custom data storage permissions                                            | `false`                |
+| `global.cluster.storage.data.spec`                                 | Set data storage spec                                                                    | `{}`                   |
+| `global.debug`                                                     | Enable global debugging                                                                  | `false`                |
+| `global.image.pullPolicy`                                          | Set global image pullPolicy                                                              | `Always`               |
+| `global.image.pullSecrets`                                         | Set global image pullSecrets                                                             | `[]`                   |
+| `global.image.registry`                                            | Set global image container registry                                                      | `${docker.registry}`   |
+| `global.image.repository`                                          | Set global image container repository                                                    | `${docker.repository}` |
+| `global.image.common`                                              | Set global image container common                                                        | `${docker.common}`     |
+| `global.metrics.rules.enabled`                                     | Enable metrics rules                                                                     | `false`                |
+| `global.metrics.scrape.interval`                                   | Set prometheus scrape interval                                                           | `60s`                  |
+| `global.metrics.scrape.timeout`                                    | Set prometheus scrape timeout                                                            | `60s`                  |
+| `global.metrics.servicemonitor.enabled`                            | Enable metrics service monitor                                                           | `false`                |
+| `global.password`                                                  | Set global password                                                                      | `""`                   |
+| `global.security`                                                  | Set global security parameters                                                           | `{}`                   |
 
 ### Local parameters
 
@@ -390,3 +396,11 @@
 | `sidecar.proxyMetrics.securityContext.allowPrivilegeEscalation`         | Allow privilege escalation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `false`                                                                                                                                                                                                                                                                                                                                              |
 | `sidecar.proxyMetrics.securityContext.capabilities.drop`                | Set drop capabilities                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `["ALL"]`                                                                                                                                                                                                                                                                                                                                            |
 | `sidecar.proxyMetrics.securityContext.runAsUser`                        | Define user to run under                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `101`                                                                                                                                                                                                                                                                                                                                                |
+
+### Network policy parameters
+
+| Name                         | Description                                                                                                        | Value |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----- |
+| `networkPolicy.enabled`      | Override global.cluster.networkPolicy.enabled for this chart, unset means use the global value                     | `nil` |
+| `networkPolicy.clients`      | Set app names (label app.kubernetes.io/name) of the pods allowed to connect, empty means all pods of the namespace | `[]`  |
+| `networkPolicy.extraIngress` | Set additional ingress rules                                                                                       | `[]`  |

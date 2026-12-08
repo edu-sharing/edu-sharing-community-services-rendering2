@@ -37,6 +37,13 @@ class EduHtmlService(
     companion object {
         const val MAIN_ENTITY_PROPERTY = "ccm:ccressourcemainentity"
         const val MAIN_ENTITY_KEY = "mainEntity"
+        const val RESOURCE_TYPE_PROPERTY = "ccm:ccressourcetype"
+        const val RESOURCE_SUBTYPE_PROPERTY = "ccm:ccresourcesubtype"
+        const val STORYLINE_SUBTYPE = "articulate storyline"
+        const val STORYLINE_ENTRY = "story.html"
+
+        /** Resource types that are rendered as eduhtml when the SCORM module is not activated. */
+        val SCORM_RESOURCE_TYPES = listOf("ADL SCORM", "IMS Common Cartridge")
 
         /**
          * Zero-byte object written as the **last** step of a successful extraction. A rendering is
@@ -52,7 +59,7 @@ class EduHtmlService(
         log.debug("Creating EduHTML job for nodeId ${node.ref.id}, module $module")
         return retrieveOrCreateDeduplicatedJob(
             findActiveJobId = {
-                findActiveJobId(node)?.also { log.debug("Reusing existing EduHTML job {} for nodeId {}", it, node.ref.id) }
+                findActiveJobId(node, module)?.also { log.debug("Reusing existing EduHTML job {} for nodeId {}", it, node.ref.id) }
             },
             create = { createNewJob(node, module) }
         )
@@ -82,9 +89,11 @@ class EduHtmlService(
         return job.id.toString()
     }
 
-    private fun findActiveJobId(node: Node): String? =
+    // Only jobs of this module: after the SCORM module was (de)activated, an active job of the other module
+    // for the same node must not be handed out as an eduhtml job.
+    private fun findActiveJobId(node: Node, module: String): String? =
         jobRepository.findAllByEsObjectId(node.storageNodeId())
-            .firstOrNull { it.status <= RenderingJobStatus.PROCESSING }
+            .firstOrNull { it.status <= RenderingJobStatus.PROCESSING && it.module == module }
             ?.id?.toString()
 
     fun getObjectLink(cacheObject: CacheObject, candidates: List<String>): ObjectLink {
@@ -103,14 +112,27 @@ class EduHtmlService(
     }
 
     /**
-     * Resolves the custom entry-point override from the node's [`ccm:ccressourcemainentity`]
-     * property (OLD `mod_html::getIndexFileName`), or `null` if unset. The exact (double-s)
-     * property spelling is intentional and must match the repository's metadata.
+     * Resolves the entry-point override as OLD `mod_html::getIndexFileName` did, or `null` if there is none:
+     * a SCORM / Common Cartridge node with the subtype `articulate storyline` starts at `story.html`,
+     * otherwise the node's [`ccm:ccressourcemainentity`] property applies. The exact property spellings
+     * (double-s `ccressource`, single-s `ccresourcesubtype`) are intentional and must match the
+     * repository's metadata.
      */
-    fun resolveMainEntity(node: Node): String? =
-        node.properties?.getOrDefault(MAIN_ENTITY_PROPERTY, listOf(""))[0]
+    fun resolveMainEntity(node: Node): String? {
+        if (isStorylineScorm(node)) {
+            return STORYLINE_ENTRY
+        }
+        return firstProperty(node, MAIN_ENTITY_PROPERTY)
             ?.takeIf { it.isNotBlank() }
             ?.trimStart('/')
+    }
+
+    private fun isStorylineScorm(node: Node): Boolean =
+        firstProperty(node, RESOURCE_TYPE_PROPERTY) in SCORM_RESOURCE_TYPES &&
+            firstProperty(node, RESOURCE_SUBTYPE_PROPERTY)?.lowercase() == STORYLINE_SUBTYPE
+
+    private fun firstProperty(node: Node, property: String): String? =
+        node.properties?.get(property)?.firstOrNull()
 
     /**
      * Prioritized list of archive-relative entry-point paths to look for: the custom override

@@ -323,6 +323,11 @@ services:
       # turns it off. Blank counts as unset (the registration drops blank credential values), hence
       # no default here.
       app.repository.registration.id.local.module.SCORM.credentials.showPreviewIframe: "${RENDERING2_SCORM_SHOW_PREVIEW_IFRAME:-}"
+      # UniTube: links whose ccm:wwwurl contains the needle are embedded in an iframe. portalUrl is
+      # optional (a "portal" URL is rewritten to <portalUrl>?id=<id>). A blank needle never matches.
+      # Activate the module via RENDERING2_OPTIONAL_MODULES (add UNITUBE).
+      app.repository.registration.id.local.module.UNITUBE.credentials.needle: "${RENDERING2_UNITUBE_NEEDLE:-}"
+      app.repository.registration.id.local.module.UNITUBE.credentials.portalUrl: "${RENDERING2_UNITUBE_PORTAL_URL:-}"
       app.repository.registration.id.local.module.H5P.cspHeader: "${RENDERING2_H5P_CSP_HEADER:-frame-ancestors *}"
       app.repository.registration.id.local.module.SPREADSHEET.cspHeader: "${RENDERING2_SPREADSHEET_CSP_HEADER:-frame-ancestors *}"
       app.repository.registration.id.local.module.HTML.cspHeader: "${RENDERING2_HTML_CSP_HEADER:-frame-ancestors *}"

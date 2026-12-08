@@ -104,7 +104,7 @@ class EduHtmlServiceTest {
     fun testCreateJobReusesExistingJobWhenConcurrentInsertLosesTheRace() {
         // Arrange: no active job on the first lookup, but a concurrent request inserts one, so our
         // save hits the activeJobPerNodeHash unique index (DuplicateKeyException) and we reuse it.
-        val existingJob = jobDataProvider.getJobWithoutSubJobs()
+        val existingJob = jobDataProvider.getJobWithoutSubJobs("EDUHTML")
         val newJob = jobDataProvider.getJobWithoutSubJobs(id = ObjectId(JobDataProvider.DUMMY_JOB_ID_2))
         every { node.ref.id } returns "dummyNodeId"
         every { jobRepoMock.findAllByEsObjectId("dummyNodeId") } returnsMany
@@ -250,6 +250,49 @@ class EduHtmlServiceTest {
         every { node.properties } returns emptyMap()
         assert(underTest.resolveMainEntity(node) == null)
         assert(underTest.entryCandidates(null) == listOf("index.html", "index.htm", "story.html"))
+    }
+
+    @Test
+    fun testResolveMainEntityUsesStoryHtmlForStorylineScorm() {
+        // Legacy mod_html: a Storyline SCORM package starts at story.html, even over a main entity
+        every { node.properties } returns mapOf(
+            "ccm:ccressourcetype" to listOf("ADL SCORM"),
+            "ccm:ccresourcesubtype" to listOf("Articulate Storyline"),
+            "ccm:ccressourcemainentity" to listOf("res/index.html")
+        )
+        assert(underTest.resolveMainEntity(node) == "story.html")
+
+        // Without the subtype the main entity applies
+        every { node.properties } returns mapOf(
+            "ccm:ccressourcetype" to listOf("IMS Common Cartridge"),
+            "ccm:ccressourcemainentity" to listOf("res/index.html")
+        )
+        assert(underTest.resolveMainEntity(node) == "res/index.html")
+
+        // The subtype only counts for SCORM / Common Cartridge
+        every { node.properties } returns mapOf(
+            "ccm:ccressourcetype" to listOf("eduhtml"),
+            "ccm:ccresourcesubtype" to listOf("articulate storyline")
+        )
+        assert(underTest.resolveMainEntity(node) == null)
+    }
+
+    @Test
+    fun testCreateJobDoesNotReuseActiveJobOfAnotherModule() {
+        // An active SCORM (Moodle) job of the same node, e.g. right after SCORM was deactivated
+        val scormJob = jobDataProvider.getJobWithoutSubJobs("SCORM", id = ObjectId(JobDataProvider.DUMMY_JOB_ID_2))
+        val dummyJob = jobDataProvider.getJobWithoutSubJobs("EDUHTML")
+        every { jobRepoMock.findAllByEsObjectId("dummyNodeId") } returns listOf(scormJob)
+        every { mapperMock.nodeToRenderingJob(node, "EDUHTML", true) } returns dummyJob
+        every { jobRepoMock.save(dummyJob) } returns dummyJob
+        every { subJobRepoMock.save(any()) } returns mockk<SubJob>()
+        justRun { jobMessagePublisher.publishForJob("exchange", "routingkey", any<RenderingJobMessage>(), any()) }
+        every { node.ref.id } returns "dummyNodeId"
+
+        val result = underTest.createJob(node, "EDUHTML")
+
+        assert(result == JobDataProvider.DUMMY_JOB_ID)
+        verify(exactly = 1) { jobRepoMock.save(dummyJob) }
     }
 
     @Test

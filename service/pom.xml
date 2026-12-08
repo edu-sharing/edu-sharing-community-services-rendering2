@@ -84,6 +84,25 @@
                 <artifactId>amqp-client</artifactId>
                 <version>5.37.0</version>
             </dependency>
+            <!-- Boot 4.1.2 manages Tomcat 11.0.27, affected by CVE-2026-116561, CVE-2026-118028 (critical) and
+                 CVE-2026-106012, CVE-2026-116830, CVE-2026-117517, CVE-2026-118233, CVE-2026-118436,
+                 CVE-2026-116600 (high). The tomcat.version property has no effect because
+                 spring-boot-dependencies is imported (scope=import). Drop once Boot ships >= 11.0.29. -->
+            <dependency>
+                <groupId>org.apache.tomcat.embed</groupId>
+                <artifactId>tomcat-embed-core</artifactId>
+                <version>11.0.29</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.tomcat.embed</groupId>
+                <artifactId>tomcat-embed-websocket</artifactId>
+                <version>11.0.29</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.tomcat.embed</groupId>
+                <artifactId>tomcat-embed-el</artifactId>
+                <version>11.0.29</version>
+            </dependency>
             <!-- GHSA-3w8q-xq97-5j7x; transitive via the repository REST client's swagger-parser
                  (json-schema-core). Stays on the 1.7.x API that json-schema-core was built against. -->
             <dependency>

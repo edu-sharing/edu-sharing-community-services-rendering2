@@ -25,12 +25,16 @@ class ModuleRegistry(
         .distinct()
         .associateBy { it.module() }
 
+    private final val wwwUrlMatchingModules: List<WwwUrlMatchingModule> =
+        modulesByName.values.filterIsInstance<WwwUrlMatchingModule>()
+
     private final val modulesByType: MutableMap<String, RenderModule> = mutableMapOf()
     private final val moduleByMimeType: MutableMap<String, RenderModule> = mutableMapOf()
     private final val modulesByMimeTypePrefix: MutableMap<String, RenderModule> = mutableMapOf()
     private final val modulesByReplicationSource: MutableMap<String, RenderModule> = mutableMapOf()
     private final val modulesByResourceType: MutableMap<String, RenderModule> = mutableMapOf()
     private final val modulesByRemoteRepositoryType: MutableMap<String, RenderModule> = mutableMapOf()
+    private final val fallbackModulesByResourceType: MutableMap<String, RenderModule> = mutableMapOf()
 
     init {
         moduleTypeMapper.forEach { mapper ->
@@ -51,6 +55,14 @@ class ModuleRegistry(
                         modulesByMimeTypePrefix[typeDefinition.mimeTypePrefix] = mapper
                     }
                 }
+            }
+        }
+        moduleTypeMapper.forEach { mapper ->
+            mapper.fallbackModuleTypeAssociations().forEach { (typeDefinition, module) ->
+                requireNotNull(typeDefinition.resourceType) {
+                    "Fallback association of module '${module.module()}' must define a resourceType: $typeDefinition"
+                }
+                fallbackModulesByResourceType[typeDefinition.resourceType] = module
             }
         }
         log.debug(
@@ -90,6 +102,7 @@ class ModuleRegistry(
                 ?.takeIf(moduleFilter)
                 ?.also { log.debug("Resolved module '{}' via replicationSource='{}'", it.module(), replicationSource) }
             ?: modulesByResourceType[resourceType ?: ""]?.takeIf(moduleFilter)?.also { log.debug("Resolved module '{}' via resourceType='{}'", it.module(), resourceType) }
+            ?: fallbackModulesByResourceType[resourceType ?: ""]?.takeIf(moduleFilter)?.also { log.debug("Resolved fallback module '{}' via resourceType='{}'", it.module(), resourceType) }
             ?: moduleByMimeType[mimeType]?.takeIf(moduleFilter)?.also { log.debug("Resolved module '{}' via mimeType='{}'", it.module(), mimeType) }
             ?: modulesByMimeTypePrefix[mimeType.substringBefore("/")]?.takeIf(moduleFilter)?.also { log.debug("Resolved module '{}' via mimeTypePrefix='{}'", it.module(), mimeType.substringBefore("/")) }
             ?: throw ObjectTypeNotSupportedException()
@@ -97,6 +110,19 @@ class ModuleRegistry(
     }
 
     fun <T: RenderModule> getRenderModule(node: Node, moduleFilter: (RenderModule) -> Boolean = { true }): T {
+        // A per-repository wwwurl needle wins over the static chain (as the legacy plugin ran before module selection)
+        val wwwUrl = node.properties?.get("ccm:wwwurl")?.firstOrNull()
+        val repoId = node.ref?.repo
+        if (!wwwUrl.isNullOrBlank() && !repoId.isNullOrBlank()) {
+            wwwUrlMatchingModules.firstOrNull { module ->
+                val needle = module.wwwUrlNeedle(repoId)
+                !needle.isNullOrBlank() && wwwUrl.contains(needle) && moduleFilter(module)
+            }?.let {
+                log.debug("Resolved module '{}' via wwwurl needle", it.module())
+                @Suppress("UNCHECKED_CAST")
+                return it as T
+            }
+        }
         val location = node.properties?.getOrDefault("cclom:location", mutableListOf(""))[0]
         val hasLocalContent = location.isNullOrBlank() && !node.content?.hash.isNullOrBlank()
         return getRenderModule(
@@ -109,6 +135,8 @@ class ModuleRegistry(
             moduleFilter = moduleFilter
         )
     }
+
+    fun getWwwUrlMatchingModules(): List<WwwUrlMatchingModule> = wwwUrlMatchingModules
 
     fun getModuleTypeMapperList() = moduleTypeMapper
 }
