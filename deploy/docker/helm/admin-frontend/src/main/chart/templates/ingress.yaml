@@ -17,7 +17,7 @@ spec:
   {{- end }}
   rules:
   {{- range $.Values.ingress.hosts }}
-  - host: {{ . }}
+  - host: {{ . | quote }}
     http:
       paths:
       {{- range $path := $.Values.ingress.paths }}
