@@ -3,6 +3,7 @@ package org.edu_sharing.rendering.modules.sodix
 import org.edu_sharing.generated.repository.backend.services.rest.client.model.Node
 import org.edu_sharing.rendering.core.dto.ObjectLink
 import org.edu_sharing.rendering.core.dto.RenderDataResponse
+import org.edu_sharing.rendering.core.exception.ObjectTypeNotSupportedException
 import org.edu_sharing.rendering.core.dto.mapper.Mapper
 import org.edu_sharing.rendering.edusharingRepo.services.RepositoryRegistrationStorageService
 import org.edu_sharing.rendering.modules.RenderModule
@@ -16,6 +17,8 @@ import org.edu_sharing.rendering.utils.SecurityContextUtils
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
+import org.springframework.web.util.HtmlUtils
+import java.util.regex.PatternSyntaxException
 
 @Component
 class SodixRenderModule(
@@ -35,6 +38,7 @@ class SodixRenderModule(
     companion object {
         private val requiredCredentialKeys = setOf("baseurl")
         private val optionalCredentialKeys = setOf("playoutMimetypes", "allowExternalFrameSrc")
+        private const val CREDENTIAL_PLAYOUT_MIMETYPES = "playoutMimetypes"
     }
 
     override fun getNodePermissionExpirationTime() = null
@@ -43,6 +47,13 @@ class SodixRenderModule(
     override fun isOptionalModule() = true
 
     override fun handle(node: Node): RenderDataResponse {
+        val isPaidMedia = node.properties?.getOrDefault("ccm:editorial_state", mutableListOf(""))[0] == "restricted_mz"
+        // As the legacy plugin did: a free medium whose mimetype the repository does not play out (e.g. a link to a
+        // web page, text/html) is not asked for a playout window at all - SODIX rejects it ("Failed to resolve
+        // webviewer type") - but shown as a link to the node's own ccm:wwwurl. Paid media skip this check.
+        if (!isPaidMedia && !isPlayoutMimetype(node)) {
+            return linkResponse(node)
+        }
         log.debug("Handling Sodix node ${node.ref.id}, creating async job")
         val replicationSource = node.properties?.getOrDefault("ccm:replicationsource", mutableListOf(""))[0]
         val replicationSourceId = node.properties?.getOrDefault("ccm:replicationsourceid", mutableListOf(""))[0]
@@ -62,8 +73,6 @@ class SodixRenderModule(
             parent = job
         ))
 
-        val isPaidMedia = node.properties?.getOrDefault("ccm:editorial_state", mutableListOf(""))[0] == "restricted_mz"
-
         var role = ""
         if (isPaidMedia) {
             role = SecurityContextUtils.currentUser().primaryAffiliation
@@ -82,6 +91,35 @@ class SodixRenderModule(
             jobId = job.id.toString(),
             module = module()
         )
+    }
+
+    /**
+     * Whether the node's mimetype matches the repository's `playoutMimetypes` pattern; true when none is configured.
+     * An invalid pattern does not block the playout (the frontend applies the same pattern once more).
+     */
+    private fun isPlayoutMimetype(node: Node): Boolean {
+        val pattern = getCredentials(node.ref.repo)[CREDENTIAL_PLAYOUT_MIMETYPES]?.takeIf { it.isNotBlank() } ?: return true
+        val mimetype = node.mimetype ?: ""
+        return try {
+            Regex(pattern).containsMatchIn(mimetype)
+        } catch (e: PatternSyntaxException) {
+            log.warn("Invalid Sodix $CREDENTIAL_PLAYOUT_MIMETYPES pattern for repository ${node.ref.repo}: ${e.description}")
+            true
+        }
+    }
+
+    /**
+     * Answers without a job: the frontend's SODIX view shows a link card for a link that is not a SODIX playout
+     * window (no `additionalData` is sent, so `allowExternalFrameSrc` does not apply).
+     */
+    private fun linkResponse(node: Node): RenderDataResponse {
+        val url = node.properties?.get("ccm:wwwurl")?.firstOrNull()?.let { HtmlUtils.htmlUnescape(it) }
+        if (url.isNullOrBlank()) {
+            log.debug("Sodix node ${node.ref.id} with mimetype ${node.mimetype} is not played out and has no ccm:wwwurl")
+            throw ObjectTypeNotSupportedException()
+        }
+        log.debug("Sodix node ${node.ref.id} with mimetype ${node.mimetype} is not played out, rendering it as a link")
+        return RenderDataResponse(objectLinks = listOf(ObjectLink(link = url)), module = module())
     }
 
     override fun validateThirdPartyCredentials(
