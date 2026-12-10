@@ -6,6 +6,7 @@ import org.edu_sharing.rendering.core.ErrorStrings.GENERIC_CONVERSION_ERROR
 import org.edu_sharing.rendering.core.annotation.ConditionalOnConverter
 import org.edu_sharing.rendering.modules.ModuleRegistry
 import org.edu_sharing.rendering.renderingJob.MainJobLogic
+import org.edu_sharing.rendering.renderingJob.entity.RenderingJob
 import org.edu_sharing.rendering.renderingJob.entity.RenderingJobStatus
 import org.edu_sharing.rendering.renderingJob.entity.SubJobStatus
 import org.edu_sharing.rendering.renderingJob.repository.RenderingJobRepository
@@ -23,6 +24,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.messaging.handler.annotation.Header
 import org.springframework.stereotype.Component
 import org.springframework.web.reactive.function.client.WebClientResponseException
+import org.springframework.web.util.HtmlUtils
 import java.time.Instant
 
 @Component
@@ -100,6 +102,23 @@ class SodixReceiver(
             }
             subJobRepository.save(playoutUrlSubJob)
         } catch (exception: Exception) {
+            val fallbackLink = nodeLinkFallback(message, jobEntry)
+            if (fallbackLink != null) {
+                // As the legacy plugin did, which never asked SODIX for such a medium: a free medium whose
+                // mimetype is not played out (e.g. a link to a web page, text/html) that SODIX cannot serve
+                // ("Failed to resolve webviewer type") is offered as a link to the node's own ccm:wwwurl.
+                log.warn(
+                    "Sodix lookup failed for job ${message.id} (mimetype ${jobEntry.mimeType}, not played out), " +
+                        "offering the node's own link instead: ${LogSanitizer.sanitize(exception.message)}"
+                )
+                playoutUrlSubJob.status = SubJobStatus.FINISHED
+                playoutUrlSubJob.finishedDate = Instant.now()
+                playoutUrlSubJob.message = fallbackLink
+                playoutUrlSubJob.additionalData = null
+                subJobRepository.save(playoutUrlSubJob)
+                mainJobLogic.processMainJob(message.id)
+                return
+            }
             log.error(LogSanitizer.sanitize(exception.message), LogSanitizer.sanitize(exception))
             val objectMapper = ObjectMapper()
             var userMessage = GENERIC_CONVERSION_ERROR
@@ -120,5 +139,23 @@ class SodixReceiver(
             subJobRepository.save(playoutUrlSubJob)
         }
         mainJobLogic.processMainJob(message.id)
+    }
+
+    /**
+     * The node's own http(s) link (`ccm:wwwurl`, kept as [RenderingJob.externalUrl]) for a free medium whose
+     * mimetype the repository does not play out, or null when the failed lookup has to stay a failure.
+     */
+    private fun nodeLinkFallback(message: SodixJobMessage, jobEntry: RenderingJob): String? {
+        if (message.isPaidMedia) return null
+        val link = jobEntry.externalUrl?.let { HtmlUtils.htmlUnescape(it) }?.takeIf {
+            it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
+        } ?: return null
+        return try {
+            val module = moduleRegistry.getRenderModule<SodixRenderModule>(jobEntry.module)
+            link.takeUnless { module.isPlayableMimetype(jobEntry.repoId, jobEntry.mimeType) }
+        } catch (e: Exception) {
+            log.warn("Could not check the Sodix playout mimetypes of job ${message.id}: ${LogSanitizer.sanitize(e.message)}")
+            null
+        }
     }
 }
