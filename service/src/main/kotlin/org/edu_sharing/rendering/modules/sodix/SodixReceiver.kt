@@ -87,33 +87,33 @@ class SodixReceiver(
         playoutUrlSubJob.status = SubJobStatus.PROCESSING
         playoutUrlSubJob.processingStartedDate = Instant.now()
         playoutUrlSubJob = subJobRepository.save(playoutUrlSubJob)
+        // As the legacy plugin did: a free medium whose mimetype is not played out (e.g. a link to a web page,
+        // text/html) links to the node's own ccm:wwwurl, never to the SODIX player - SODIX hands out a playout
+        // window for it, but the player only shows "Failed to resolve webviewer type". SODIX is still asked
+        // for its download link, which the legacy plugin offered for such a medium as well.
+        val nodeLink = nodeOwnLink(message, jobEntry)
         try {
             val (playoutUrl, downloadUrl) = sodixService.getContentUrl(
                 sodixJobMessage = message,
                 module = moduleRegistry.getRenderModule(jobEntry.module),
                 repoId = jobEntry.repoId,
             )
-            log.debug("Sodix content URL retrieved for job ${message.id}, marking sub-job as FINISHED")
+            log.debug("Sodix content URL retrieved for job ${message.id}, marking sub-job as FINISHED (node's own link: ${nodeLink != null})")
             playoutUrlSubJob.status = SubJobStatus.FINISHED
             playoutUrlSubJob.finishedDate = Instant.now()
-            playoutUrlSubJob.message = playoutUrl
-            if (downloadUrl != null) {
-                playoutUrlSubJob.additionalData = mapOf("downloadUrl" to downloadUrl)
-            }
+            playoutUrlSubJob.message = nodeLink ?: playoutUrl
+            playoutUrlSubJob.additionalData = downloadUrl?.let { mapOf("downloadUrl" to it) }
             subJobRepository.save(playoutUrlSubJob)
         } catch (exception: Exception) {
-            val fallbackLink = nodeLinkFallback(message, jobEntry)
-            if (fallbackLink != null) {
-                // As the legacy plugin did, which never asked SODIX for such a medium: a free medium whose
-                // mimetype is not played out (e.g. a link to a web page, text/html) that SODIX cannot serve
-                // ("Failed to resolve webviewer type") is offered as a link to the node's own ccm:wwwurl.
+            if (nodeLink != null) {
+                // Nothing of SODIX is shown for such a medium, so its failure costs only the download link.
                 log.warn(
                     "Sodix lookup failed for job ${message.id} (mimetype ${jobEntry.mimeType}, not played out), " +
-                        "offering the node's own link instead: ${LogSanitizer.sanitize(exception.message)}"
+                        "offering the node's own link: ${LogSanitizer.sanitize(exception.message)}"
                 )
                 playoutUrlSubJob.status = SubJobStatus.FINISHED
                 playoutUrlSubJob.finishedDate = Instant.now()
-                playoutUrlSubJob.message = fallbackLink
+                playoutUrlSubJob.message = nodeLink
                 playoutUrlSubJob.additionalData = null
                 subJobRepository.save(playoutUrlSubJob)
                 mainJobLogic.processMainJob(message.id)
@@ -143,9 +143,9 @@ class SodixReceiver(
 
     /**
      * The node's own http(s) link (`ccm:wwwurl`, kept as [RenderingJob.externalUrl]) for a free medium whose
-     * mimetype the repository does not play out, or null when the failed lookup has to stay a failure.
+     * mimetype the repository does not play out, or null when the SODIX playout link applies.
      */
-    private fun nodeLinkFallback(message: SodixJobMessage, jobEntry: RenderingJob): String? {
+    private fun nodeOwnLink(message: SodixJobMessage, jobEntry: RenderingJob): String? {
         if (message.isPaidMedia) return null
         val link = jobEntry.externalUrl?.let { HtmlUtils.htmlUnescape(it) }?.takeIf {
             it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)

@@ -21,14 +21,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * The failure path of [SodixReceiver] (SODIX-0001056287): a free medium whose mimetype is not played out and that
- * SODIX cannot serve (e.g. text/html) is offered as the node's own link instead of an error.
+ * The link [SodixReceiver] stores (SODIX-0001056287): a free medium whose mimetype is not played out (e.g. text/html)
+ * links to the node's own ccm:wwwurl, as in the legacy rendering service - whether SODIX answers or fails.
  */
 class SodixReceiverTest {
 
     private companion object {
         const val SODIX_ERROR = "Failed to resolve webviewer type! Please check the API mimetype: text/html"
         const val WWW_URL = "https://example.org/page?a=1&b=2"
+        const val PLAYOUT_URL = "https://playout.sodix.de/show/4KCXpy"
     }
 
     private val sodixService = mockk<SodixApiCallerService>()
@@ -70,6 +71,10 @@ class SodixReceiverTest {
         )
     }
 
+    private fun givenSodixAnswers(downloadUrl: String? = "https://dl/x") {
+        every { sodixService.getContentUrl(any(), any(), any()) } returns Pair(PLAYOUT_URL, downloadUrl)
+    }
+
     private fun receive(subJob: SubJob, isPaidMedia: Boolean = false) {
         val job = subJob.parent
         underTest.receiveMessage(
@@ -94,17 +99,53 @@ class SodixReceiverTest {
 
     /**
      * SODIX-0001056287 as the legacy rendering service shows it: a free text/html medium (mediatype file-script)
-     * whose "to original page" button opens the node's own ccm:wwwurl.
+     * whose "to original page" button opens the node's own ccm:wwwurl. SODIX answers with a playout window, but its
+     * player only shows "Failed to resolve webviewer type", so that window must not be offered.
      */
     @Test
     fun sodix0001056287OpensTheOriginalPageLikeTheLegacyService() {
         val subJob = givenJob("text/html", externalUrl = "https://becherklasse.staedelmuseum.de/")
-        givenSodixRefuses()
+        givenSodixAnswers(downloadUrl = null)
 
         receive(subJob)
 
         assertEquals(SubJobStatus.FINISHED, subJob.status)
         assertEquals("https://becherklasse.staedelmuseum.de/", subJob.message)
+        assertNull(subJob.additionalData)
+    }
+
+    @Test
+    fun servedMediumThatIsNotPlayedOutLinksToTheNodeAndKeepsTheDownload() {
+        val subJob = givenJob("text/html")
+        givenSodixAnswers()
+
+        receive(subJob)
+
+        assertEquals(SubJobStatus.FINISHED, subJob.status)
+        assertEquals(WWW_URL, subJob.message)
+        assertEquals(mapOf("downloadUrl" to "https://dl/x"), subJob.additionalData)
+    }
+
+    @Test
+    fun servedPlayableMediumKeepsTheSodixLink() {
+        val subJob = givenJob("video/mp4")
+        givenSodixAnswers()
+
+        receive(subJob)
+
+        assertEquals(SubJobStatus.FINISHED, subJob.status)
+        assertEquals(PLAYOUT_URL, subJob.message)
+        assertEquals(mapOf("downloadUrl" to "https://dl/x"), subJob.additionalData)
+    }
+
+    @Test
+    fun servedPaidMediumKeepsTheSodixLink() {
+        val subJob = givenJob("text/html")
+        givenSodixAnswers()
+
+        receive(subJob, isPaidMedia = true)
+
+        assertEquals(PLAYOUT_URL, subJob.message)
     }
 
     @Test
@@ -138,17 +179,5 @@ class SodixReceiverTest {
 
         assertEquals(SubJobStatus.FAILED, subJob.status)
         assertEquals(GENERIC_CONVERSION_ERROR, subJob.parent.errorMessage)
-    }
-
-    @Test
-    fun servedMediumKeepsTheSodixLink() {
-        val subJob = givenJob("text/html")
-        every { sodixService.getContentUrl(any(), any(), any()) } returns Pair("https://playout.sodix.de/x", "https://dl/x")
-
-        receive(subJob)
-
-        assertEquals(SubJobStatus.FINISHED, subJob.status)
-        assertEquals("https://playout.sodix.de/x", subJob.message)
-        assertEquals(mapOf("downloadUrl" to "https://dl/x"), subJob.additionalData)
     }
 }
