@@ -82,6 +82,13 @@ class SodixRenderModuleTest {
         assert(!underTest.rendersDeferred(node(mimetype = "video/mp4")))
     }
 
+    @Test
+    fun invalidPlayoutPatternCountsAsPlayable() {
+        every { underTest.getCredentials("repoid") } returns mapOf("playoutMimetypes" to "^(video")
+        assert(underTest.isPlayableMimetype("repoid", "text/html"))
+        assert(!underTest.rendersDeferred(node(mimetype = "text/html")))
+    }
+
     // --- handle() vs fetchOnDemand() ---------------------------------------
 
     @Test

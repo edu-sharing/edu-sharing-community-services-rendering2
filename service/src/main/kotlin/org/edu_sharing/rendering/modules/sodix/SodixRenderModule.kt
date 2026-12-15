@@ -17,6 +17,7 @@ import org.edu_sharing.rendering.utils.SecurityContextUtils
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
+import java.util.regex.PatternSyntaxException
 
 @Component
 class SodixRenderModule(
@@ -57,10 +58,21 @@ class SodixRenderModule(
     private fun isPaidMedia(node: Node): Boolean =
         node.properties?.getOrDefault("ccm:editorial_state", mutableListOf(""))[0] == "restricted_mz"
 
-    private fun isPlayable(node: Node): Boolean {
-        val playoutMimetypes = getCredentials(node.ref.repo)["playoutMimetypes"]
+    private fun isPlayable(node: Node): Boolean = isPlayableMimetype(node.ref.repo, node.mimetype)
+
+    /**
+     * Whether [mimetype] matches the repository's `playoutMimetypes` pattern; true when none is configured.
+     * An invalid pattern counts as "playable" (the frontend applies the same pattern once more).
+     */
+    fun isPlayableMimetype(repoId: String, mimetype: String?): Boolean {
+        val playoutMimetypes = getCredentials(repoId)["playoutMimetypes"]
         if (playoutMimetypes.isNullOrBlank()) return true
-        return Regex(playoutMimetypes).containsMatchIn(node.mimetype ?: "")
+        return try {
+            Regex(playoutMimetypes).containsMatchIn(mimetype ?: "")
+        } catch (e: PatternSyntaxException) {
+            log.warn("Invalid Sodix playoutMimetypes pattern for repository $repoId: ${e.description}")
+            true
+        }
     }
 
     override fun handle(node: Node): RenderDataResponse {
