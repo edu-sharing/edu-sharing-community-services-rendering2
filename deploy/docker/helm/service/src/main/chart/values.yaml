@@ -386,8 +386,6 @@ service:
     metrics:
       ## @param service.port.metrics.api Set port for metrics API
       api: 9080
-      ## @param service.port.metrics.proxy Set port for metrics proxy
-      proxy: 9118
 
 ########################################################################################################################
 
@@ -424,31 +422,6 @@ ingress:
   ## @param ingress.paths Set paths for ingress
   paths:
   - /rendering
-
-########################################################################################################################
-
-proxy:
-
-  ## @param proxy.enabled Enable proxy
-  enabled: false
-  config:
-    backend:
-      ## @param proxy.config.backend.connectTimeout Set proxy connection timeout
-      connectTimeout: 60
-      ## @param proxy.config.backend.firstByteTimeout Set proxy first byte timeout
-      firstByteTimeout: 180
-      ## @param proxy.config.backend.betweenBytesTimeout Set proxy between bytes timeout
-      betweenBytesTimeout: 180
-      ## @param proxy.config.backend.maxConnections Set maximum connections on proxy
-      maxConnections: 200
-    cache:
-      ## @param proxy.config.cache.control Set proxy cache control
-      control: public
-      ## @param proxy.config.cache.ttl Set proxy cache ttl
-      ttl: 3600
-    deliver:
-      ## @param proxy.config.deliver.gzip Enable proxy to deliver gzip compressed
-      gzip: false
 
 ########################################################################################################################
 
@@ -1121,118 +1094,6 @@ resources:
     cpu: 500m
     ## @param resources.requests.memory Set memory for requests on resources
     memory: 2Gi
-
-########################################################################################################################
-
-sidecar:
-
-  proxyCache:
-
-    image:
-      ## @param sidecar.proxyCache.image.name Set proxyCache sidecar image name
-      name: ${docker.edu_sharing.community.common.varnish.name}
-      ## @param sidecar.proxyCache.image.tag Set proxyCache sidecar image tag
-      tag: ${docker.edu_sharing.community.common.varnish.tag}
-
-    startupProbe:
-      ## @param sidecar.proxyCache.startupProbe.failureThreshold Failure threshold for startupProbe
-      failureThreshold: 30
-      ## @param sidecar.proxyCache.startupProbe.initialDelaySeconds Initial delay seconds for startupProbe
-      initialDelaySeconds: 0
-      ## @param sidecar.proxyCache.startupProbe.periodSeconds Period seconds for startupProbe
-      periodSeconds: 20
-      ## @param sidecar.proxyCache.startupProbe.successThreshold Success threshold for startupProbe
-      successThreshold: 1
-      ## @param sidecar.proxyCache.startupProbe.timeoutSeconds Timeout seconds for startupProbe
-      timeoutSeconds: 10
-
-    livenessProbe:
-      ## @param sidecar.proxyCache.livenessProbe.failureThreshold Failure threshold for livenessProbe
-      failureThreshold: 3
-      ## @param sidecar.proxyCache.livenessProbe.initialDelaySeconds Initial delay seconds for livenessProbe
-      initialDelaySeconds: 30
-      ## @param sidecar.proxyCache.livenessProbe.periodSeconds Period seconds for livenessProbe
-      periodSeconds: 30
-      ## @param sidecar.proxyCache.livenessProbe.timeoutSeconds Timeout seconds for livenessProbe
-      timeoutSeconds: 10
-
-    readinessProbe:
-      ## @param sidecar.proxyCache.readinessProbe.failureThreshold Failure threshold for readinessProbe
-      failureThreshold: 1
-      ## @param sidecar.proxyCache.readinessProbe.initialDelaySeconds Initial delay seconds for readinessProbe
-      initialDelaySeconds: 10
-      ## @param sidecar.proxyCache.readinessProbe.periodSeconds Period seconds for readinessProbe
-      periodSeconds: 10
-      ## @param sidecar.proxyCache.readinessProbe.successThreshold Set threshold for success on readiness probe
-      successThreshold: 1
-      ## @param sidecar.proxyCache.readinessProbe.timeoutSeconds Timeout seconds for readinessProbe
-      timeoutSeconds: 10
-
-    resources:
-      limits:
-        ## @param sidecar.proxyCache.resources.limits.cpu Set CPU limit on resources
-        cpu: 500m
-        ## @param sidecar.proxyCache.resources.limits.memory Set memory limit on resources
-        memory: 2Gi
-      requests:
-        ## @param sidecar.proxyCache.resources.requests.cpu Set CPU for requests on resources
-        cpu: 500m
-        ## @param sidecar.proxyCache.resources.requests.memory Set memory for requests on resources
-        memory: 2Gi
-
-    securityContext:
-
-      ## @param sidecar.proxyCache.securityContext.allowPrivilegeEscalation Allow privilege escalation
-      allowPrivilegeEscalation: false
-      capabilities:
-        ## @param sidecar.proxyCache.securityContext.capabilities.drop Set drop capabilities
-        drop:
-          - ALL
-      ## @param sidecar.proxyCache.securityContext.runAsUser Define user to run under
-      runAsUser: 101
-
-  proxyMetrics:
-
-    image:
-      ## @param sidecar.proxyMetrics.image.name Set proxyMetrics sidecar image name
-      name: ${docker.edu_sharing.community.common.varnish.exporter.name}
-      ## @param sidecar.proxyMetrics.image.tag Set proxyMetrics sidecar image tag
-      tag: ${docker.edu_sharing.community.common.varnish.exporter.tag}
-
-    ## @param sidecar.proxyMetrics.relabelings Set metrics sidecar relabelings
-    relabelings: []
-
-    ## @param sidecar.proxyMetrics.startupProbe Optional specs for startupProbe
-    startupProbe:
-
-    ## @param sidecar.proxyMetrics.livenessProbe Optional specs for livenessProbe
-    livenessProbe:
-
-    ## @param sidecar.proxyMetrics.readinessProbe Optional specs for readinessProbe
-    readinessProbe:
-
-    resources:
-
-      limits:
-        ## @param sidecar.proxyMetrics.resources.limits.cpu Set CPU limit on resources
-        cpu: 250m
-        ## @param sidecar.proxyMetrics.resources.limits.memory Set memory limit on resources
-        memory: 1Gi
-      requests:
-        ## @param sidecar.proxyMetrics.resources.requests.cpu Set CPU for requests on resources
-        cpu: 250m
-        ## @param sidecar.proxyMetrics.resources.requests.memory Set memory for requests on resources
-        memory: 1Gi
-
-    securityContext:
-      ## @param sidecar.proxyMetrics.securityContext.allowPrivilegeEscalation Allow privilege escalation
-      allowPrivilegeEscalation: false
-      capabilities:
-        ## @param sidecar.proxyMetrics.securityContext.capabilities.drop Set drop capabilities
-        drop:
-          - ALL
-      ## @param sidecar.proxyMetrics.securityContext.runAsUser Define user to run under
-      runAsUser: 101
 
 ########################################################################################################################
 

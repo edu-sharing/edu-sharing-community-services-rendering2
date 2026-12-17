@@ -97,8 +97,7 @@ inspect it with `helm template x helm/lumi/target/chart -f <values file>`.
 Every chart has `securityContext.readOnlyRootFilesystem` (default **`false`**, rendered into the main
 container's `securityContext` only when `true`, so the default rendering is unchanged). It is
 **prepared, not active**: enable it per chart only after the functional paths below were tested in staging.
-The setting applies to the main container only; the service's varnish sidecars (`proxyCache`,
-`proxyMetrics`) have their own `securityContext` and are deliberately **not** made read-only.
+The setting applies to the main container only.
 
 **Always-on `/tmp` volume:** all five charts mount a node-local `emptyDir` at `/tmp` (service and lumi:
 unless `persistence.data.temp.create` provides a PVC instead; optional `persistence.data.temp.sizeLimit`).

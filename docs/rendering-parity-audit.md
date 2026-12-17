@@ -1283,7 +1283,7 @@ MZ: This is fine.
 From the deploy/config cross-check (verify each is intentional, not silently lost):
 - **FFmpeg exec timeout** — OLD `SERVICES_RENDERING_VIDEO_TIMEOUT` (default `3600`s) / `FFMPEG_EXEC_TIMEOUT`. No `app.converter.video.*timeout` key found in NEW properties/helm — long video conversions may now run unbounded.
 - **H5P `disableCacheDelay`** — OLD `SERVICES_RENDERING_H5P_DISABLE_CACHE_DELAY` (default `0`); OLD helm `config.h5p.disableCacheDelay`. No NEW equivalent found.
-- **Outbound HTTP proxy** — OLD `SERVICES_RENDERING_SERVICE_PROXY_*` → `proxy.conf.php`. No `app.*proxy*` client-proxy key in NEW (the Varnish "proxyCache" sidecar is unrelated). Confirm outbound proxy support isn't needed.
+- **Outbound HTTP proxy** — OLD `SERVICES_RENDERING_SERVICE_PROXY_*` → `proxy.conf.php`. No `app.*proxy*` client-proxy key in NEW. Confirm outbound proxy support isn't needed.
 - **Audio bitrate unit mismatch** — `application.properties` `app.converter.audio.bitrate=160000` (bits/s) vs helm `bitrate: 160` (looks like kbps). Likely a defect; reconcile units.
 - **Video defaults** — threads `1 → 0` (auto); resolution set `240,720,1080` → `480,720,1080` (240 dropped, 480 added; "default resolution" replaced by priority ordering). Confirm intended.
 
