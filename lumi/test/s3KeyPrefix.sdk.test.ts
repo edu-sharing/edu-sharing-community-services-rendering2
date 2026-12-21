@@ -11,7 +11,7 @@ import * as dbImplementations from '@lumieducation/h5p-mongos3'
 // Resolve the very copies the client uses (hoisted next to it), not whatever sits at the top level.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const clientRequire = require('module').createRequire(require.resolve('@aws-sdk/client-s3'))
-const {HttpResponse} = clientRequire('@smithy/protocol-http')
+const {HttpResponse} = clientRequire('@smithy/core/transport')
 const {GetObjectCommand, PutObjectCommand, HeadObjectCommand, DeleteObjectCommand, DeleteObjectsCommand, ListObjectsV2Command} =
     clientRequire('@aws-sdk/client-s3')
 const {Upload} = require('module').createRequire(require.resolve('@lumieducation/h5p-mongos3'))('@aws-sdk/lib-storage')

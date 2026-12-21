@@ -2,7 +2,7 @@
  * The URL segment under which package-scoped library files are served.
  *
  * Deliberately NOT `libraries`: the stock `h5pAjaxExpressRouter` already owns
- * `${config.librariesUrl}/:uberName/:file(*)` (= `/libraries/...`) and serves it from the *global*
+ * `${config.librariesUrl}/:uberName/*file` (= `/libraries/...`) and serves it from the *global*
  * editor storage. Keeping a separate first segment lets both routes coexist, which is what makes
  * the fallback for content imported before this feature possible.
  */

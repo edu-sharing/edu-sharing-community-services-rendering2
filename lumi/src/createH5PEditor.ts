@@ -1,7 +1,6 @@
 import * as H5P from '@lumieducation/h5p-server';
 import * as dbImplementations from '@lumieducation/h5p-mongos3';
-import {caching} from "cache-manager";
-import {Db} from "@lumieducation/h5p-mongos3/node_modules/mongodb"
+import {Db} from "mongodb"
 import {LaissezFairePermissionSystem, Logger} from "@lumieducation/h5p-server";
 import * as http from "http";
 import * as https from "https";
@@ -118,14 +117,6 @@ export default async function createH5PEditor(
     translationCallback?: H5P.ITranslationFunction,
 ): Promise<H5PDeps> {
     log.info("Starting H5P editor creation.")
-
-    // Alternative: Redis
-    let cache = caching({
-        store: 'memory',
-        ttl: 60 * 60 * 24,
-        max: 2 ** 10
-    });
-    log.info("Initiated in-memory cache.")
 
     // Alternative: Redis lock (needed for cluster mode and only for editor)
     let lock = new H5P.SimpleLockProvider();
@@ -281,14 +272,8 @@ export default async function createH5PEditor(
     log.info("Initiated mongoDB library storage.")
 
     // Instantiate H5PEditor and all the stuff it needs
-    const editorCache = new H5P.cacheImplementations.CachedKeyValueStorage(
-        'kvcache',
-        cache
-    )
-    const libraryCache = new H5P.cacheImplementations.CachedLibraryStorage(
-        mongoS3LibraryStorage,
-        cache
-    )
+    const editorCache = new H5P.cacheImplementations.CachedKeyValueStorage('kvcache')
+    const libraryCache = new H5P.cacheImplementations.CachedLibraryStorage(mongoS3LibraryStorage)
 
     log.info("Initiated caches.")
 
