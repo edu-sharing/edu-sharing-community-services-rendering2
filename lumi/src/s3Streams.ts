@@ -120,11 +120,13 @@ interface FileStreamStorage {
  * 1. every stream it returns is bound to the current request (see {@link fileStreamScopeMiddleware}), and
  * 2. a range starting at byte 0 is honoured.
  *
- * (2) works around a bug in `@lumieducation/h5p-mongos3`: its storages only set the S3 `Range` header
- * when `rangeStart && rangeEnd` is truthy, so a `Range: bytes=0-1` request (Safari and iOS open every
- * video with exactly that probe) falls through to a full `GetObject`. `h5p-express` then answers 206
- * with `Content-Length: 2` and pipes the whole object into it, Node aborts the response with
- * `ERR_HTTP_CONTENT_LENGTH_MISMATCH`, and the untouched rest of the body pins its socket — one leaked
+ * (2) guards against the bug that `@lumieducation/h5p-mongos3` < 11 had: its storages only set the S3
+ * `Range` header when `rangeStart && rangeEnd` was truthy, so a `Range: bytes=0-1` request (Safari and
+ * iOS open every video with exactly that probe) fell through to a full `GetObject`. Version 11 sets the
+ * header itself (`rangeStart !== undefined && rangeEnd !== undefined`), so the truncation below is only
+ * a consistency guard now. Without it `h5p-express` would answer 206
+ * with `Content-Length: 2` and pipe the whole object into it, Node would abort the response with
+ * `ERR_HTTP_CONTENT_LENGTH_MISMATCH`, and the untouched rest of the body would pin its socket — one leaked
  * socket per media probe. Truncating the stream to the requested length keeps the response consistent
  * with the declared 206 headers and closes the S3 connection as soon as those bytes are through.
  *

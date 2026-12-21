@@ -4,7 +4,7 @@ import {IRequestWithUser } from "@lumieducation/h5p-express";
 import multer from "multer";
 import {promises as fsPromises} from "fs";
 import os from "os";
-import {Collection} from "@lumieducation/h5p-mongos3/node_modules/mongodb"
+import {Collection} from "mongodb"
 import EduSharingModel, {LibraryScope} from "./EduSharingModel";
 import {H5pError, Logger} from "@lumieducation/h5p-server";
 import {parseDataSize} from "./dataSize";
@@ -259,23 +259,24 @@ const router = (
     router.get(
         `/:contentId`,
         async (req: IRequestWithUser, res) => {
-            log.info(`Starting rendering of H5P Player for content ID ${req.params.contentId}`)
+            const contentId = req.params.contentId as string
+            log.info(`Starting rendering of H5P Player for content ID ${contentId}`)
             try {
                 // Content imported with per-package isolation renders against its own libraries.
                 // Anything without a package cache - everything imported before the feature was
                 // switched on - falls back to the shared player over the global storage.
                 const scopedStorage = packageLibraries
-                    ? await packageLibraries.store.storageFor(req.params.contentId)
+                    ? await packageLibraries.store.storageFor(contentId)
                     : undefined
                 if (!scopedStorage) {
                     // Falling back is only correct for content the global storage actually holds. For
                     // a package-scoped import whose cache is gone it would render an empty page with
                     // HTTP 200, because the player silently ignores libraries it cannot find - so say
                     // so instead. The lookup route repairs this by re-importing the package.
-                    const mapping = await eduCollection.findOne({contentId: req.params.contentId})
+                    const mapping = await eduCollection.findOne({contentId: contentId})
                     if (mapping && await isPackageLibrariesMissing(mapping as any, packageLibraries)) {
                         log.error(
-                            `Libraries of content ${req.params.contentId} are missing from the package ` +
+                            `Libraries of content ${contentId} are missing from the package ` +
                             `library cache - refusing to render an empty page.`
                         )
                         res.status(404).end()
@@ -283,19 +284,19 @@ const router = (
                     }
                 }
                 const player = scopedStorage
-                    ? createScopedPlayer(packageLibraries.deps, req.params.contentId, scopedStorage)
+                    ? createScopedPlayer(packageLibraries.deps, contentId, scopedStorage)
                     : h5pPlayer
 
                 // Both players read the content from the content storage the editor uses as well.
                 const metadataOverride = await metadataWithNodeTitle(
                     h5pEditor.contentManager,
-                    req.params.contentId,
+                    contentId,
                     req.user,
                     nodeTitleFromHeader(req.headers[NODE_TITLE_HEADER])
                 )
 
                 const h5pPage = await player.render(
-                    req.params.contentId,
+                    contentId,
                     req.user,
                     languageOverride === 'auto'
                         ? req.language ?? 'en'
@@ -322,10 +323,10 @@ const router = (
                     }
                 );
                 res.send(h5pPage);
-                log.info(`Rendering successful. Content Id: ${req.params.contentId}`)
+                log.info(`Rendering successful. Content Id: ${contentId}`)
                 res.status(200).end();
             } catch (error) {
-                log.error(`Rendering not successful. Content Id: ${req.params.contentId}. Error message: ${error.message}`)
+                log.error(`Rendering not successful. Content Id: ${contentId}. Error message: ${error.message}`)
                 res.status(500).end(error.message);
             }
         }

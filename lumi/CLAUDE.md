@@ -4,7 +4,7 @@ Module-local guidance. This is a **Node.js / TypeScript** module, not Spring/JVM
 Kotlin/Jackson conventions in the repo-root [`../CLAUDE.md`](../CLAUDE.md) do not apply here.
 
 ## What this module is
-An Express (4.x) server on **Node 20.9** that provides an H5P editor/player for edu-sharing,
+An Express (5.x) server, built with **Node 22.17** (`h5p-server` 11 needs Node >= 22.12; the runtime image is newer), that provides an H5P editor/player for edu-sharing,
 backed by **MongoDB + S3/MinIO** via the `@lumieducation/h5p-*` libraries. It is built into a
 zip artifact by Maven and the main `service` reaches it at `app.lumi.host` (default
 `http://localhost:3000`); its public base path is `/public/h5p`.
@@ -139,7 +139,7 @@ package is imported again). It cannot be stopped from outside `@lumieducation/h5
 |---|---|---|
 | **400** | not a zip (`unable-to-unzip`), or a status the library chose itself: an S3 key longer than 1024 characters (`mongo-s3-content-storage:filename-too-long`), a filename with a relative or absolute path (`illegal-filename`) | no |
 | **413** | the package exceeds a size limit: `total-size-too-large` (`H5P_MAX_TOTAL_SIZE`, unpacked) or `file-size-too-large` (`H5P_MAX_FILE_SIZE`, a single file) | yes |
-| **422** | not a valid H5P package: a file with a disallowed extension (`not-in-whitelist`), a broken `h5p.json`, an unsupported API version, ... | partly (see below) |
+| **422** | not a valid H5P package: a file with a disallowed extension (`not-in-whitelist`), a broken `h5p.json`, an unsupported API version, a package whose library dependencies are neither shipped in it nor already installed (the validator's aggregate error; `validateLibraryDependencies` is left at its default `true`), ... | partly (see below) |
 | **503** | a library installation held its lock too long (`INSTALL_LIBRARY_LOCK_*_MS`, 60 s / 120 s): temporary, worth another attempt | yes |
 | **504** | the import did not finish within `H5P_IMPORT_TIMEOUT_MS` | yes |
 | **507** | the disk is full (`ENOSPC`) - the cache volume or `/tmp` | no |
@@ -330,7 +330,9 @@ for it:
   a package id.
 
 ## Build & packaging (Maven)
-`pom.xml` uses `frontend-maven-plugin` to install Node 20.9 / npm and run `npm run build`
+The root `mongodb` dependency in `package.json` must stay at the exact version `@lumieducation/h5p-mongos3` pins (currently 7.9.0), so npm hoists a single driver and the `Db`/`Collection` types match the storages.
+
+`pom.xml` uses `frontend-maven-plugin` to install Node 22.17 / npm and run `npm run build`
 (`process-sources` → install, `compile` → build), then `maven-assembly-plugin` (`bin.xml`)
 packages `dist/`, `h5p/`, `node_modules/`, and `config.json` into
 `...-lumi-<version>-bin.zip`.

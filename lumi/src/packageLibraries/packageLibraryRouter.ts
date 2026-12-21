@@ -21,10 +21,10 @@ const log = new Logger('PackageLibraryRouter')
 const packageLibraryRouter = (store: PackageLibraryStore): express.Router => {
     const router = express.Router()
 
-    // `:file(*)` is Express 4 wildcard syntax - Express 5's `*file` would not match here.
-    router.get(`/${PACKAGE_LIBRARIES_SEGMENT}/:packageId/:uberName/:file(*)`, async (req, res) => {
+    // Express 5 wildcard syntax, like the stock `/:uberName/*file` route; `req.params.file` is the list of path segments.
+    router.get(`/${PACKAGE_LIBRARIES_SEGMENT}/:packageId/:uberName/*file`, async (req, res) => {
         const {packageId, uberName} = req.params
-        const filename = req.params.file
+        const filename = (req.params.file as unknown as string[]).join('/')
         try {
             const storage = await store.storageFor(packageId)
             if (!storage) {
