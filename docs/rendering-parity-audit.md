@@ -295,7 +295,7 @@ MZ: This is fine for now.
 #### L4. Plugin lifecycle hooks (pre/post LoadRepository, SslVerification, RetrieveObjectProperties, Instanciate, Process, TrackObject) — dropped
 - **Severity:** Low/Info — likely intentional
 - **OLD:** `ESRender/Plugin/Interface.php` + `Abstract.php` define ~16 lifecycle hooks; `index.php` invokes them around each stage; concrete plugins (`Sodix`, `DDB`, `Serlo`, `Omega`, `Arix`, `NetMath`, `UniTube`, `SetDefaultUsername`, `Edunex`) customized rendering per integration. Loaded from `conf/plugins.conf.php`.
-- **NEW:** No plugin hook system. Per-integration behavior is instead a first-class *module* (`sodix`, `ddb`, plus `onyx`, `binder`, `eduhtml`, `jupyter`, `thirdParty`). This is a cleaner design; the extensibility surface changed from "hooks" to "modules". Confirm every OLD plugin's behavior that mattered (e.g. Sodix/DDB request rewriting, SetDefaultUsername, Omega/Arix/NetMath/UniTube/Serlo/Edunex remote-object handling) is either ported into a module or deliberately dropped. **Several OLD plugins (Serlo, Omega, Arix, NetMath, UniTube, Edunex, SetDefaultUsername) have no obvious NEW counterpart** — needs an explicit port/drop decision.
+- **NEW:** No plugin hook system. Per-integration behavior is instead a first-class *module* (`sodix`, `ddb`, plus `onyx`, `binder`, `eduhtml`, `jupyter`, `thirdParty`). This is a cleaner design; the extensibility surface changed from "hooks" to "modules". Confirm every OLD plugin's behavior that mattered (e.g. Sodix/DDB request rewriting, SetDefaultUsername, Omega/Arix/NetMath/UniTube/Serlo/Edunex remote-object handling) is either ported into a module or deliberately dropped. **Several OLD plugins (Serlo, Omega, Arix, NetMath, UniTube, Edunex, SetDefaultUsername) have no obvious NEW counterpart** — needs an explicit port/drop decision. **Update:** UniTube is ported as the optional module `UNITUBE` (per-repository credentials `needle`/`portalUrl`; see `service/CLAUDE.md`).
 
 MZ: This is fine. Plugins are now modules.
 
@@ -1283,7 +1283,7 @@ MZ: This is fine.
 From the deploy/config cross-check (verify each is intentional, not silently lost):
 - **FFmpeg exec timeout** — OLD `SERVICES_RENDERING_VIDEO_TIMEOUT` (default `3600`s) / `FFMPEG_EXEC_TIMEOUT`. No `app.converter.video.*timeout` key found in NEW properties/helm — long video conversions may now run unbounded.
 - **H5P `disableCacheDelay`** — OLD `SERVICES_RENDERING_H5P_DISABLE_CACHE_DELAY` (default `0`); OLD helm `config.h5p.disableCacheDelay`. No NEW equivalent found.
-- **Outbound HTTP proxy** — OLD `SERVICES_RENDERING_SERVICE_PROXY_*` → `proxy.conf.php`. No `app.*proxy*` client-proxy key in NEW (the Varnish "proxyCache" sidecar is unrelated). Confirm outbound proxy support isn't needed.
+- **Outbound HTTP proxy** — OLD `SERVICES_RENDERING_SERVICE_PROXY_*` → `proxy.conf.php`. No `app.*proxy*` client-proxy key in NEW. Confirm outbound proxy support isn't needed.
 - **Audio bitrate unit mismatch** — `application.properties` `app.converter.audio.bitrate=160000` (bits/s) vs helm `bitrate: 160` (looks like kbps). Likely a defect; reconcile units.
 - **Video defaults** — threads `1 → 0` (auto); resolution set `240,720,1080` → `480,720,1080` (240 dropped, 480 added; "default resolution" replaced by priority ordering). Confirm intended.
 

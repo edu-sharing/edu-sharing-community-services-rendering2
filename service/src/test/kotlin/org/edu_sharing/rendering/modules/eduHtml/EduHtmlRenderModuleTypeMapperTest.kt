@@ -26,4 +26,12 @@ class EduHtmlRenderModuleTypeMapperTest {
 
         assert(result[0].second == module)
     }
+
+    @Test
+    fun testFallbackAssociationsCoverScormAndCommonCartridge() {
+        val result = underTest.fallbackModuleTypeAssociations()
+
+        assert(result.map { it.first.resourceType } == listOf("ADL SCORM", "IMS Common Cartridge"))
+        assert(result.all { it.second == module })
+    }
 }

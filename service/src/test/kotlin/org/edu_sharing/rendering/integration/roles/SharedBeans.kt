@@ -70,6 +70,7 @@ import org.edu_sharing.rendering.modules.onyx.OnyxRenderModule
 import org.edu_sharing.rendering.modules.sodix.SodixRemoteConfig
 import org.edu_sharing.rendering.modules.sodix.SodixRenderModule
 import org.edu_sharing.rendering.modules.sodix.SodixRenderModuleTypeMapper
+import org.edu_sharing.rendering.modules.unitube.UniTubeRenderModule
 import org.edu_sharing.rendering.renderingJob.MainJobCreationService
 import org.edu_sharing.rendering.renderingJob.queue.JobMessagePublisher
 import org.edu_sharing.rendering.renderingJob.MainJobLogic
@@ -241,6 +242,7 @@ abstract class SharedBeans {
             TempFileSweeper::class,
             TracePropagatingInterceptor::class,
             TrackingService::class,
+            UniTubeRenderModule::class,
             VideoConverterConfig::class,
             VideoRenderModule::class,
             VideoService::class,

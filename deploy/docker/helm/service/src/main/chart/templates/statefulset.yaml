@@ -24,7 +24,6 @@ spec:
         {{- end }}
       annotations:
         checksum/configmap-env: {{ include (print $.Template.BasePath "/configmap-env.yaml") $ | sha256sum | trunc 63 }}
-        checksum/configmap-file: {{ include (print $.Template.BasePath "/configmap-file.yaml") $ | sha256sum | trunc 63 }}
         checksum/secret-env: {{ include (print $.Template.BasePath "/secret-env.yaml") $ | sha256sum | trunc 63 }}
         {{- if not $.Values.global.metrics.servicemonitor.enabled }}
         prometheus.io/path: "/actuator/prometheus"
@@ -116,124 +115,6 @@ spec:
           readOnlyRootFilesystem: true
           {{- end }}
         {{- end }}
-      {{ if $.Values.proxy.enabled }}
-      - name: {{ include "edusharing_common_lib.names.name" $ }}-{{ $roleName }}-proxy
-        image: {{ include "edusharing_common_lib.images.common" $ }}{{ $.Values.sidecar.proxyCache.image.name }}:{{ $.Values.sidecar.proxyCache.image.tag }}
-        imagePullPolicy: {{ $.Values.global.image.pullPolicy }}
-        args:
-          - '-F'
-          - '-f'
-          - /etc/varnish/default.vcl
-          - '-T'
-          - 127.0.0.1:6082
-          - '-a'
-          - 0.0.0.0:6081
-        ports:
-          - name: api-proxy
-            containerPort: 6081
-        volumeMounts:
-          - name: file
-            mountPath: /etc/varnish/default.vcl
-            subPath: proxy-config
-          - name: temp-proxy
-            mountPath: /var/lib/varnish
-        {{- with $.Values.sidecar.proxyCache.startupProbe }}
-        startupProbe:
-          httpGet:
-            path: /health/ready
-            port: api-proxy
-          failureThreshold: {{ .failureThreshold }}
-          initialDelaySeconds: {{ .initialDelaySeconds }}
-          periodSeconds: {{ .periodSeconds }}
-          successThreshold: {{ .successThreshold }}
-          timeoutSeconds: {{ .timeoutSeconds }}
-        {{- end }}
-        {{- with $.Values.sidecar.proxyCache.livenessProbe }}
-        livenessProbe:
-          exec:
-            command:
-              - /usr/bin/varnishadm
-              - ping
-          failureThreshold: {{ .failureThreshold }}
-          initialDelaySeconds: {{ .initialDelaySeconds }}
-          periodSeconds: {{ .periodSeconds }}
-          successThreshold: 1
-          timeoutSeconds: {{ .timeoutSeconds }}
-        {{- end }}
-        {{- with $.Values.sidecar.proxyCache.readinessProbe }}
-        readinessProbe:
-          httpGet:
-            path: /health/ready
-            port: api-proxy
-          failureThreshold: {{ .failureThreshold }}
-          initialDelaySeconds: {{ .initialDelaySeconds }}
-          periodSeconds: {{ .periodSeconds }}
-          successThreshold: {{ .successThreshold }}
-          timeoutSeconds: {{ .timeoutSeconds }}
-        {{- end }}
-        {{- with $.Values.sidecar.proxyCache.resources }}
-        resources: {{ toYaml . | nindent 10 }}
-        {{- end }}
-        {{- with $.Values.sidecar.proxyCache.securityContext }}
-        securityContext: {{ toYaml . | nindent 10 }}
-        {{- end }}
-      - name: {{ include "edusharing_common_lib.names.name" $ }}-{{ $roleName }}-proxy-metrics
-        image: {{ include "edusharing_common_lib.images.common" $ }}{{ $.Values.sidecar.proxyMetrics.image.name }}:{{ $.Values.sidecar.proxyMetrics.image.tag }}
-        imagePullPolicy: {{ $.Values.global.image.pullPolicy }}
-        ports:
-          - name: metrics-proxy
-            containerPort: 9131
-        volumeMounts:
-          - name: file
-            mountPath: /etc/varnish/default.vcl
-            subPath: proxy-config
-          - name: temp-proxy
-            mountPath: /var/lib/varnish
-        {{- with $.Values.sidecar.proxyMetrics.startupProbe }}
-        startupProbe:
-          exec:
-            command:
-              - "/bin/sh"
-              - "-c"
-              - "echo startupProbe > /dev/null"
-          failureThreshold: {{ .failureThreshold }}
-          initialDelaySeconds: {{ .initialDelaySeconds }}
-          periodSeconds: {{ .periodSeconds }}
-          successThreshold: {{ .successThreshold }}
-          timeoutSeconds: {{ .timeoutSeconds }}
-        {{- end }}
-        {{- with $.Values.sidecar.proxyMetrics.livenessProbe }}
-        livenessProbe:
-          exec:
-            command:
-              - "/bin/sh"
-              - "-c"
-              - "echo livenessProbe > /dev/null"
-          failureThreshold: {{ .failureThreshold }}
-          initialDelaySeconds: {{ .initialDelaySeconds }}
-          periodSeconds: {{ .periodSeconds }}
-          timeoutSeconds: {{ .timeoutSeconds }}
-        {{- end }}
-        {{- with $.Values.sidecar.proxyMetrics.readinessProbe }}
-        readinessProbe:
-          exec:
-            command:
-              - "/bin/sh"
-              - "-c"
-              - "echo readinessProbe > /dev/null"
-          failureThreshold: {{ .failureThreshold }}
-          initialDelaySeconds: {{ .initialDelaySeconds }}
-          periodSeconds: {{ .periodSeconds }}
-          successThreshold: {{ .successThreshold }}
-          timeoutSeconds: {{ .timeoutSeconds }}
-        {{- end }}
-        {{- with $.Values.sidecar.proxyMetrics.resources }}
-        resources: {{ toYaml . | nindent 10 }}
-        {{- end }}
-        {{- with $.Values.sidecar.proxyMetrics.securityContext }}
-        securityContext: {{ toYaml . | nindent 10 }}
-        {{- end }}
-      {{- end }}
       {{- with $.Values.global.image.pullSecrets }}
       imagePullSecrets: {{ toYaml . | nindent 8 }}
       {{- end }}
@@ -269,9 +150,6 @@ spec:
         {{- end }}
       {{- end }}
       volumes:
-      - name: file
-        configMap:
-          name: {{ include "edusharing_common_lib.names.name" $ }}-file
       {{- if not $.Values.persistence.data.temp.create }}
       - name: temp
         {{- /* Temp files live on the node's ephemeral disk (no memory-backed emptyDir). Needed as a writable /tmp
@@ -282,10 +160,6 @@ spec:
         {{- else }}
         emptyDir: {}
         {{- end }}
-      {{- end }}
-      {{- if $.Values.proxy.enabled }}
-      - name: temp-proxy
-        emptyDir: { }
       {{- end }}
   {{- if $.Values.persistence.data.temp.create }}
   volumeClaimTemplates:

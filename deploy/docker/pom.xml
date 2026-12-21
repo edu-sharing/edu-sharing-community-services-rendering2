@@ -26,8 +26,10 @@
       dockerio.mirror.docker.edu-sharing.com/eclipse-temurin:21-jre-alpine-3.24
     </docker.from.eclipse-temurin.21>
 
+    <!-- Pinned to an exact Node release: the mirror caches the moving 24-alpine3.24 tag and does not refresh it,
+         so a floating tag would stay on an outdated (vulnerable) Node. Bump this on every Node 24 security release. -->
     <docker.from.node.24>
-      dockerio.mirror.docker.edu-sharing.com/node:24-alpine3.24
+      dockerio.mirror.docker.edu-sharing.com/node:24.24.0-alpine3.24
     </docker.from.node.24>
 
     <!-- Builder and runtime stage must stay on the same Debian release (the venv is copied across). -->

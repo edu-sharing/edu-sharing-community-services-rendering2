@@ -493,7 +493,7 @@ flowchart TB
 - **Docker Compose** (dev/test): one stack; standalone Redis, standalone MongoDB, **RustFS** as the
   S3-compatible store. Files: `deploy/docker/compose/src/main/compose/*.yml`. Edit only `src/`; `target/` is generated.
 - **Kubernetes / Helm** (production): per-component charts under `deploy/docker/helm/*`. Adds **Redis Cluster**,
-  optional **Istio** (VirtualService/DestinationRule/Gateway), an optional **Varnish** caching sidecar,
+  optional **Istio** (VirtualService/DestinationRule/Gateway),
   **HPA**, and a choice of **MinIO or RustFS** for object storage. External traffic enters only via `service`.
 
 ## 10. Security model

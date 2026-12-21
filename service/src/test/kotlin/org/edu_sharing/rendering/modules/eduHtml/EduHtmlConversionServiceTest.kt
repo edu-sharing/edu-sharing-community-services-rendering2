@@ -85,6 +85,16 @@ class EduHtmlConversionServiceTest {
     }
 
     @Test
+    fun prefersShallowestRootOverEarlierNestedMatch() {
+        // A nested index.html listed first in the archive must not become the root.
+        val paths = storedPathsFor(
+            zipOf("pkg/lib/demo/index.html", "pkg/index.html", "pkg/app.js"),
+            defaultCandidates
+        )
+        assert(paths.toSet() == setOf("lib/demo/index.html", "index.html", "app.js")) { paths.toString() }
+    }
+
+    @Test
     fun fallsBackToStoryHtmlWhenNoIndex() {
         val paths = storedPathsFor(zipOf("pkg/story.html", "pkg/app.js"), defaultCandidates)
         assert(paths.toSet() == setOf("story.html", "app.js")) { paths.toString() }
