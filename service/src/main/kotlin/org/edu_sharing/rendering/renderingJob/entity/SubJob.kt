@@ -41,6 +41,8 @@ data class SubJob(
     val priority: Int = 0,
     var additionalData: Map<String, String>? = null,
     var errorMessage: String? = null,
+    // Why it failed, as free text for the admin job list - errorMessage is only a translation key.
+    var errorDetail: String? = null,
     // Set when the sub-job leaves QUEUED for PROCESSING / reaches a terminal status (see the
     // module receivers/services and CustomSubJobRepositoryImpl) - lets the admin job list show
     // queued time vs. processing time separately instead of only createdDate/lastModifiedDate.

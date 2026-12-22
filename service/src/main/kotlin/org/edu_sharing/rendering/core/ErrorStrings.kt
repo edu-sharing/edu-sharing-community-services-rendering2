@@ -15,4 +15,13 @@ object ErrorStrings {
 
     /** lumi rejected the H5P package as such: not a zip, a file type that is not allowed, a broken h5p.json, ... */
     const val H5P_PACKAGE_INVALID = "RENDERING.ERROR.H5P_PACKAGE_INVALID"
+
+    /** The uploaded H5P file cannot be unzipped. */
+    const val H5P_PACKAGE_NOT_A_ZIP = "RENDERING.ERROR.H5P_PACKAGE_NOT_A_ZIP"
+
+    /** The H5P package contains files of a type lumi does not allow. */
+    const val H5P_PACKAGE_FILE_TYPE_NOT_ALLOWED = "RENDERING.ERROR.H5P_PACKAGE_FILE_TYPE_NOT_ALLOWED"
+
+    /** The H5P package needs a library it does not ship and that is not installed. */
+    const val H5P_PACKAGE_MISSING_LIBRARY = "RENDERING.ERROR.H5P_PACKAGE_MISSING_LIBRARY"
 }

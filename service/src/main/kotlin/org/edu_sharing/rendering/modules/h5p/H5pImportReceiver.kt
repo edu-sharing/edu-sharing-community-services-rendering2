@@ -117,6 +117,7 @@ class H5pImportReceiver(
             subJob.status = SubJobStatus.FAILED
             subJob.finishedDate = Instant.now()
             subJob.errorMessage = failure.userMessage
+            subJob.errorDetail = failure.detail
             // The client shows the main job's message: a failed sub-job is left out of the job info, so its own
             // message never reaches it (see JobInfoService), and the aggregation only sets the status.
             // Set before the status flips, so a client that sees FAILED sees the message too. Not a save() of

@@ -14,7 +14,7 @@ import {createImportEditor} from "./importEditor";
 import {withImportTemporaryStorage} from "./importTemporaryStorage";
 import {normalizeKeyPrefix} from "./s3Scopes";
 import {createImportQueue, getImportQueueStatus} from "./importQueue";
-import {importErrorStatus} from "./importErrors";
+import {importErrorBody, importErrorStatus} from "./importErrors";
 import {getS3PoolStatus, resetS3Pool} from "./s3Pool";
 import {metadataWithNodeTitle, NODE_TITLE_HEADER, nodeTitleFromHeader} from "./nodeTitle";
 
@@ -242,9 +242,10 @@ const router = (
                 response.status(200).end();
             } catch (error) {
                 log.error(`Lumi upload not successful. Error message: ${error.message}`)
-                // The status tells the caller whether another attempt can help (see importErrorStatus).
+                // The status tells the caller whether another attempt can help (see importErrorStatus), the body
+                // why the package was rejected (see importErrorBody).
                 const status = importErrorStatus(error)
-                response.status(status).end(error.message);
+                response.status(status).json(importErrorBody(error));
             } finally {
                 // The spooled upload is only needed for the import. If the request was aborted before
                 // multer finished, there may be no usable path.

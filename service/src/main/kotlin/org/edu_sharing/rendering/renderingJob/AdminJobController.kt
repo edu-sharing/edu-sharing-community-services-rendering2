@@ -148,6 +148,7 @@ class AdminJobController(
                     quality = it.quality,
                     progress = it.progress,
                     errorMessage = it.errorMessage,
+                    errorDetail = it.errorDetail,
                     createdDate = it.createdDate?.time,
                     processingStartedDate = it.processingStartedDate?.toEpochMilli(),
                     finishedDate = it.finishedDate?.toEpochMilli()

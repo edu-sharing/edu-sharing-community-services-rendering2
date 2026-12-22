@@ -62,7 +62,12 @@
           <td>{{ sub.createdDate ? queuedTime(sub.createdDate, sub.processingStartedDate, sub.finishedDate) : '–' }}</td>
           <td>{{ processingTime(sub.processingStartedDate, sub.finishedDate) }}</td>
           <td>{{ sub.finishedDate | epoch }}</td>
-          <td class="err">{{ sub.errorMessage ?? '' }}</td>
+          <td class="err">
+            {{ sub.errorMessage ?? '' }}
+            @if (sub.errorDetail) {
+              <div class="err-detail" title="{{ sub.errorDetail }}">{{ sub.errorDetail }}</div>
+            }
+          </td>
         </tr>
       }
     </tbody>

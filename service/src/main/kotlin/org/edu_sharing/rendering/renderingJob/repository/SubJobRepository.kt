@@ -61,6 +61,7 @@ data class SubJobListItem(
     val quality: Int,
     val progress: Int,
     val errorMessage: String?,
+    val errorDetail: String?,
     val createdDate: Date?,
     val processingStartedDate: Instant?,
     val finishedDate: Instant?

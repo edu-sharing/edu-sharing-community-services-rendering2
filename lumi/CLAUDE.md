@@ -150,6 +150,13 @@ validator's own status (400) was ignored - so the rendering service could not te
 retry will fix, from a broken lumi. There is **no** status for the library cache being full: that quota
 is soft (below).
 
+**The failure body** is JSON (`importErrorBody`): `{message, errorId?, findings: [{errorId, replacements}]}` -
+`errorId` is the library's (`unable-to-unzip`, `package-validation-failed`, ...), `findings` are those of the
+validator's aggregate error (at most 20, without the long `files-allowed` replacement of `not-in-whitelist`). The
+rendering service picks the message the viewer sees from it (`unable-to-unzip`, only missing libraries, only
+disallowed file types, otherwise "invalid package") and stores a summary of the findings on the sub-job for the
+admin job list (`H5pImportFailure`), so the ids and replacement names are part of the contract between the two.
+
 **Finding: the file extension whitelist is fixed, and shorter than one would expect.** The validator only
 accepts these extensions inside `content/`: `json png jpg jpeg gif bmp tif tiff eot ttf woff woff2 otf webm
 mp4 ogg mp3 m4a wav txt pdf rtf doc docx xls xlsx ppt pptx odt ods odp xml csv diff patch swf md textile vtt

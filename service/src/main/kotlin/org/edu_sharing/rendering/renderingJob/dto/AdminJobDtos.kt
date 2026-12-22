@@ -34,6 +34,7 @@ data class SubJobInfo(
     val quality: Int,
     val progress: Int,
     val errorMessage: String?,
+    val errorDetail: String?,
     val createdDate: Long?,
     val processingStartedDate: Long?,
     val finishedDate: Long?

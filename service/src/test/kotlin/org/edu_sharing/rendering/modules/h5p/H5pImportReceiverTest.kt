@@ -264,6 +264,7 @@ class H5pImportReceiverTest {
 
         assertEquals(ErrorStrings.H5P_PACKAGE_TOO_LARGE, messageSetOn(job))
         assertEquals(ErrorStrings.H5P_PACKAGE_TOO_LARGE, subJob.errorMessage)
+        assertEquals("lumi says no", subJob.errorDetail)
         assertEquals(SubJobStatus.FAILED, subJob.status)
     }
 
