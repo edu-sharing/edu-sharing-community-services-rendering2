@@ -2013,6 +2013,9 @@
           "errorMessage" : {
             "type" : "string"
           },
+          "errorDetail" : {
+            "type" : "string"
+          },
           "createdDate" : {
             "type" : "integer",
             "format" : "int64"

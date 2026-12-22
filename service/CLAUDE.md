@@ -148,11 +148,19 @@ rejects with a status that says whose fault it is, and the service maps it -
 | lumi status | key | meaning |
 |---|---|---|
 | 413 | `H5P_PACKAGE_TOO_LARGE` | the package exceeds a size limit (unpacked size or a single file) |
-| 400, 422 | `H5P_PACKAGE_INVALID` | not a zip, a file type that is not allowed, a broken `h5p.json`, ... |
+| 400, 422 | `H5P_PACKAGE_NOT_A_ZIP` | the body's `errorId` is `unable-to-unzip` |
+| 400, 422 | `H5P_PACKAGE_MISSING_LIBRARY` | all findings are `missing-required-library` |
+| 400, 422 | `H5P_PACKAGE_FILE_TYPE_NOT_ALLOWED` | all findings are `not-in-whitelist` |
+| 400, 422 | `H5P_PACKAGE_INVALID` | everything else: mixed or other findings (a broken `h5p.json`, ...), none, or a body that is not JSON (older lumi) |
 | anything else (500/503/504/507, timeout, connection error) | `GENERIC_CONVERSION_ERROR` | operational: the user cannot act on it, the details go to the log |
 
 A rejected package is logged at WARN without a stack trace (it is not an error of the system); everything else
-at ERROR as before. The statuses are lumi's - see its guide, *Why an import is rejected*.
+at ERROR as before. The statuses and the JSON body are lumi's - see its guide, *Why an import is rejected*.
+
+The keys carry no parameters, so which library or file it was is kept in `SubJob.errorDetail` (free English text,
+`H5pImportFailure.detail`, set for every failed import) and shown in the admin job list only. The keys
+`H5P_PACKAGE_NOT_A_ZIP`, `H5P_PACKAGE_FILE_TYPE_NOT_ALLOWED` and `H5P_PACKAGE_MISSING_LIBRARY` need de/en texts
+in the repository frontend.
 
 ### Moodle / SCORM course versioning
 The Moodle plugin (`local_edusharing_webservice`, separate repo) keys a restored course by `course.idnumber =

@@ -37,6 +37,82 @@ class H5pImportFailureTest {
         }
     }
 
+    private fun body(errorId: String, vararg findings: Pair<String, String>) =
+        """{"message": "msg", "errorId": "$errorId", "unknown": 1, "findings": [${
+            findings.joinToString { (id, replacements) -> """{"errorId": "$id", "replacements": $replacements}""" }
+        }]}"""
+
+    private val missingLibrary = "missing-required-library" to """{"library": "H5P.InteractiveVideo-1.26"}"""
+    private val notInWhitelist = "not-in-whitelist" to """{"filename": "content/images/a.svg"}"""
+
+    private fun messageFor(body: String) = H5pImportFailure.of(lumiAnswered(422, body)).userMessage
+
+    @Test
+    fun `the findings of lumi choose the message`() {
+        assertEquals(
+            ErrorStrings.H5P_PACKAGE_NOT_A_ZIP,
+            H5pImportFailure.of(lumiAnswered(400, body("unable-to-unzip"))).userMessage
+        )
+        assertEquals(
+            ErrorStrings.H5P_PACKAGE_MISSING_LIBRARY,
+            messageFor(body("package-validation-failed", missingLibrary, missingLibrary))
+        )
+        assertEquals(
+            ErrorStrings.H5P_PACKAGE_FILE_TYPE_NOT_ALLOWED,
+            messageFor(body("package-validation-failed", notInWhitelist))
+        )
+    }
+
+    @Test
+    fun `mixed, other or no findings are just an invalid package`() {
+        for (body in listOf(
+            body("package-validation-failed", missingLibrary, notInWhitelist),
+            body("package-validation-failed", "api-version-unsupported" to "{}"),
+            body("package-validation-failed"),
+            "package-validation-failed:not-in-whitelist",
+            "[1, 2]",
+            "{broken"
+        )) {
+            assertEquals(ErrorStrings.H5P_PACKAGE_INVALID, messageFor(body), body)
+        }
+    }
+
+    @Test
+    fun `a size finding names which number is the limit`() {
+        val failure = H5pImportFailure.of(
+            lumiAnswered(413, body("package-validation-failed", "total-size-too-large" to """{"max": "1 GB", "used": "1.38 GB"}"""))
+        )
+
+        assertEquals(ErrorStrings.H5P_PACKAGE_TOO_LARGE, failure.userMessage)
+        assertEquals("total-size-too-large: max=1 GB, used=1.38 GB", failure.detail)
+    }
+
+    @Test
+    fun `the detail summarises the findings`() {
+        val failure = H5pImportFailure.of(
+            lumiAnswered(422, body("package-validation-failed", missingLibrary, notInWhitelist, "other" to "{}"))
+        )
+
+        assertEquals(
+            "missing-required-library: library=H5P.InteractiveVideo-1.26; not-in-whitelist: filename=content/images/a.svg; other",
+            failure.detail
+        )
+    }
+
+    @Test
+    fun `without findings the detail is lumi's message, its error id or the raw body`() {
+        assertEquals("msg", H5pImportFailure.of(lumiAnswered(503, body("some-id"))).detail)
+        assertEquals("some-id", H5pImportFailure.of(lumiAnswered(422, """{"errorId": "some-id"}""")).detail)
+        assertEquals("plain text", H5pImportFailure.of(lumiAnswered(422, "plain text")).detail)
+    }
+
+    @Test
+    fun `a long summary is cut too`() {
+        val findings = Array(40) { notInWhitelist }
+
+        assertEquals(500, H5pImportFailure.of(lumiAnswered(422, body("x", *findings))).detail?.length)
+    }
+
     @Test
     fun `operational failures of lumi keep the generic message`() {
         for (status in listOf(500, 503, 504, 507)) {
