@@ -53,7 +53,7 @@ services:
       - "15692:15692"
 
   mongo:
-    image: "docker.edu-sharing.com/community/common/edu_sharing-community-common-docker-mongodb:8.0.34-3"
+    image: "docker.edu-sharing.com/community/common/edu_sharing-community-common-docker-mongodb:8.0.40"
     environment:
       MONGODB_ROOT_USER: admin
       MONGODB_ROOT_PASSWORD: admin
